@@ -1,3 +1,6 @@
+# Requirements
+`bespokeasm` requires Python 3.9 or greater. 
+
 # Installation
 
 To install, clone this repository and install using `pip`. Preferably, you have a `python` virtual environment set up when you do this.
