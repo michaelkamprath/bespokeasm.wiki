@@ -3,4 +3,4 @@
 
 * [Installation and Usage](Installation-and-Usage)
 * [Assembly Code Syntax](Assembly-Language-Syntax)
-* [ISA Configuration](ISA-Configuration-File)
+* [Instruction Set Configuration](Instruction-Set-Configuration-File)
