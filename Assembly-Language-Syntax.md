@@ -31,7 +31,7 @@ All labels must be distinct.
 ## Constant
 A constant is a special label that has an explicitly assigned numeric value. Constants can be placed anywhere in the assembly code, as it's value is only set by the assigned value. Assignment uses the following syntax based on the `=` sign:
 
-```
+```asm
 constant_var = 10204
 ```
 
@@ -45,7 +45,7 @@ The data directives have several forms, each indicating how much data is being d
 |`.byte`| 1 byte |
 
 The syntax of usage is simply the directive followed by a data value to be written. This example includes a label to be used to make the data's address usable else where in the assembly code:
-```
+```asm
 some_variable:
     .byte $DE
     .byte $AD
