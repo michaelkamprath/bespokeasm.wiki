@@ -52,3 +52,43 @@ some_variable:
     .byte $BE
     .byte $EF
 ```
+
+# Example
+The following example using the instruction set for [Ben Eater's SAP-1 Breadboard CPU](https://eater.net/8bit). 
+```asm
+; Count by Loop
+;
+; For the Ben Eater SAP-1 breadboard CPU
+;
+
+zero = 0              ; constant value for 0
+one = 1               ; constant value for 1
+
+start:
+  ldi zero            ; load value of 0 into A
+  out                 ; display
+
+add_loop:
+  add increment       ; add current value at 0xF to A
+  jc increment_step   ; increment the step if overflow
+  out                 ; display
+  jmp add_loop        ; loop
+
+increment_step:
+  lda increment       ; load current increment value
+  add one_value       ; add 1 to increment value
+  jc restart_loops    ; if it overflows, just reset everything
+  sta increment       ; save updated increment value
+  jmp start           ; restart counting
+
+restart_loops:
+  ldi one             ; load the value of 1 into register A
+  sta increment       ; reset the increment value to 1
+  jmp start           ; restart counting
+
+one_value:
+  .byte 1             ; 1 value needed for incrementing the increment value
+
+increment:
+  .byte 1             ; storage for the current increment value
+```
