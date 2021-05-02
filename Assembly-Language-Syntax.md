@@ -40,17 +40,27 @@ A data directive allows for explicitly set byte code. Like an instruction, its r
 
 The data directives have several forms, each indicating how much data is being defined:
 
-| Directive | Data Size |
-|:--|:-:|
-|`.byte`| 1 byte |
+| Directive | Data Value Size | Data Length |
+|:--|:-:|:--|
+|`.byte`| 1 byte | Variable |
 
-The syntax of usage is simply the directive followed by a data value to be written. This example includes a label to be used to make the data's address usable else where in the assembly code:
+The syntax of usage is simply the directive followed the a data values to be written. More than one value can be provided by a comma separated list of values or labels/constants. The value assembled into the byte code will be masked by the data value size of the directive.
+
+The `.byte` directive can be used to define character strings delineated by a `"` or `'`. Quotes and apostrophes within the quoted string should be escaped. The data values generated will be the ASCII values for each character in the string, terminated by a zero value (C-style strings). 
+
+This example includes a label to be used to make the data's address usable elsewhere in the assembly code:
 ```asm
-some_variable:
+const_value = $BE
+
+single_bytes:
     .byte $DE
     .byte $AD
-    .byte $BE
+    .byte const_value
     .byte $EF
+byte_list:
+    .byte $DE, 0xAD, const_value, $EF
+test_str:
+    .byte "It\'s a test string"
 ```
 
 # Example
