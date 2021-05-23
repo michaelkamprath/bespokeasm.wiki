@@ -35,7 +35,19 @@ A constant is a special label that has an explicitly assigned numeric value. Con
 constant_var = 10204
 ```
 
-## Data
+## Directives
+Directives tell the assembler to doe specific things when creating the byte code. Directives start with a period `.`. There are a few directives supported:
+
+| Directive | Description |
+|:--|:--|
+| `.org X` | Resets the location counter (address) the assembler is using to address `X` |
+| `.fill N, Y` | Fills the next `N` bytes with the byte value `Y` |
+| `.zero N` | Shorthand for `.fill N, 0` |
+| `.zerountil X` | Fills the next bytes up to and including address `X` with 0 |
+
+Also supported are data directives, described below.
+
+### Data
 A data directive allows for explicitly set byte code. Like an instruction, its relative position in the assembly code defines its memory address, but unlike the instruction the byte code edited is directly defined in the assembly code. When paired with a label, a data directive can be used to define variables and other memory blocks.
 
 The data directives have several forms, each indicating how much data is being defined:
