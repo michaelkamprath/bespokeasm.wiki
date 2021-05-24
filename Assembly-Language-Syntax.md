@@ -40,10 +40,10 @@ Directives tell the assembler to doe specific things when creating the byte code
 
 | Directive | Description |
 |:--|:--|
-| `.org X` | Resets the location counter (address) the assembler is using to address `X` |
-| `.fill N,Y` | Fills the next `N` bytes with the byte value `Y` |
+| `.org X` | Resets the location counter (address) the assembler is using to address `X` |
+| `.fill N, Y` | Fills the next `N` bytes with the byte value `Y` |
 | `.zero N` | Shorthand for `.fill N, 0` |
-| `.zerountil X` | Fills the next bytes up to and including address `X` with the value of `0` only if address `X` is greater than the address location of this directive. |
+| `.zerountil X` | Fills the next bytes up to and including address `X` with the value of `0`. Will emit nothing if address `X` is less than the address location of this directive. |
 
 Also supported are data directives, described below.
 
