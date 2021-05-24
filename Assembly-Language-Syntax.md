@@ -36,7 +36,7 @@ constant_var = 10204
 ```
 
 ## Directives
-Directives tell the assembler to doe specific things when creating the byte code. Directives start with a period `.`. There are a few directives supported:
+Directives tell the assembler to do specific things when creating the byte code. Directives start with a period `.`. There are a few directives supported:
 
 | Directive | Description |
 |:--|:--|
