@@ -4,139 +4,82 @@ _TBC_
 
 # Example
 The following example instruction set configuration is for Ben Eater's SAP-1 Breadboard CPU.
-```json
-{
-    "address_size": 4,
-    "instructions": [
-        {
-            "prefix": "nop",
-            "arguments": [],
-            "bits": {
-                "value": 0,
-                "size": 4
-            }
-        },
-        {
-            "prefix": "lda",
-            "arguments": [
-                {
-                    "type": "address",
-                    "byte_align": false
-                }
-            ],
-            "bits": {
-                "value": 1,
-                "size": 4
-            }
-        },
-        {
-            "prefix": "add",
-            "arguments": [
-                {
-                    "type": "address",
-                    "byte_align": false
-                }
-            ],
-            "bits": {
-                "value": 2,
-                "size": 4
-            }
-        },
-        {
-            "prefix": "sub",
-            "arguments": [
-                {
-                    "type": "address",
-                    "byte_align": false
-                }
-            ],
-            "bits": {
-                "value": 3,
-                "size": 4
-            }
-        },
-        {
-            "prefix": "sta",
-            "arguments": [
-                {
-                    "type": "address",
-                    "byte_align": false
-                }
-            ],
-            "bits": {
-                "value": 4,
-                "size": 4
-            }
-        },
-        {
-            "prefix": "ldi",
-            "arguments": [
-                {
-                    "type": "numeric",
-                    "bit_size": 4,
-                    "byte_align": false
-                }
-            ],
-            "bits": {
-                "value": 5,
-                "size": 4
-            }
-        },
-        {
-            "prefix": "jmp",
-            "arguments": [
-                {
-                    "type": "address",
-                    "byte_align": false
-                }
-            ],
-            "bits": {
-                "value": 6,
-                "size": 4
-            }
-        },
-        {
-            "prefix": "jc",
-            "arguments": [
-                {
-                    "type": "address",
-                    "byte_align": false
-                }
-            ],
-            "bits": {
-                "value": 7,
-                "size": 4
-            }
-        },
-        {
-            "prefix": "jz",
-            "arguments": [
-                {
-                    "type": "address",
-                    "byte_align": false
-                }
-            ],
-            "bits": {
-                "value": 8,
-                "size": 4
-            }
-        },
-        {
-            "prefix": "out",
-            "arguments": [],
-            "bits": {
-                "value": 14,
-                "size": 4
-            }
-        },
-        {
-            "prefix": "hlt",
-            "arguments": [],
-            "bits": {
-                "value": 15,
-                "size": 4
-            }
-        }
-    ]
- }
+```yaml
+general:
+  address_size: 4
+  endian: big
+argument_types:
+  integer:
+    type: numeric
+    byte_align: false
+    bit_size: 4
+  address:
+    type: numeric
+    byte_align: false
+    bit_size: 4
+instructions:
+  nop:
+    arguments:
+    bits:
+      value: 0
+      size: 4
+  lda:
+    arguments:
+      - type: address
+    bits:
+      value: 1
+      size: 4
+  add:
+    arguments:
+      - type: address
+    bits:
+      value: 2
+      size: 4
+  sub:
+    arguments:
+      - type: address
+    bits:
+      value: 3
+      size: 4
+  sta:
+    arguments:
+      - type: address
+    bits:
+      value: 4
+      size: 4
+  ldi:
+    arguments:
+      - type: integer
+    bits:
+      value: 5
+      size: 4
+  jmp:
+    arguments:
+      - type: address
+    bits:
+      value: 6
+      size: 4
+  jc:
+    arguments:
+      - type: address
+    bits:
+      value: 7
+      size: 4
+  jz:
+    arguments:
+      type: address
+    bits:
+      value: 8
+      size: 4
+  out:
+    arguments:
+    bits:
+      value: 14
+      size: 4
+  hlt:
+    arguments:
+    bits:
+      value: 15
+      size: 4
+
 ```
