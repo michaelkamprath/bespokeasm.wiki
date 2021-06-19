@@ -7,10 +7,11 @@
 Anytime a numeric values is to be expressed, whether it be a immediate value or a memory address, it can be written in decimal, hex, or binary form  as shown here:
 | Type | Syntax |
 |:--|--:|
-| Decimal | 124 |
-| Hex | $7C |
-| Hex | 0x7C |
-| Binary | b01111100 |
+| Decimal | `124` |
+| Hex | `$7C` |
+| Hex | `0x7C` |
+| Binary | `b01111100` |
+| Binary | `%01111100` |
 
 ## Instructions
 In instruction a converted into byte code. I composes of a specific instruction mnemonic and an option list of arguments according to this format:
