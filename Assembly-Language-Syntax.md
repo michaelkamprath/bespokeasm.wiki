@@ -19,7 +19,7 @@ MNEMONIC [ARG1[,ARG2[...]]]
 ```
 
 * Instruction arguments are seperated by a comma
-* Instruction arguments may be either a label, a constant, or a numeric value
+* Instruction argument supported types are configured in the [Instruction Set Configuration File](https://github.com/michaelkamprath/bespokeasm/wiki/Instruction-Set-Configuration-File#instructions).
 
 ## Label
 A label represents a specific address in the byte sequence being assembled. A label does not generate byte code on its own, but can be used as an instruction argument to specify a specific address value. A label's address value is implied by its relative location among the lines to be assembled.
