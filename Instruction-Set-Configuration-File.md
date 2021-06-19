@@ -25,7 +25,7 @@ The supported types of arguments are:
 | Argument Type | Description |
 |:-:|:--|
 | `numeric` | Any value that can be directly resolved to a constant number value at compile time. Can be an actual number value, a label, or constant. |
-| `expression` | Any mathematical expression that can be resolved to a constant number value at compile time. Can be composed of on or more `numeric` type values and the operators `+`, `-`, `*`, and `\`. Parenthesis `(` and `)` can be used to set the precedence order of operations. |
+| `expression` | Any mathematical expression that can be resolved to a constant number value at compile time. Can be composed of one or more `numeric` type values and the operators `+`, `-`, `*`, and `\`. Parenthesis `(` and `)` can be used to set the precedence order of operations. |
 
 ## `instructions`
 The `instructions` section is where the supported instruction mnemonics are defined. An instruction definition is comprised or three parts: the mnemonic, the instruction arguments, and the instruction byte code. This section is a key/value dictionary where the keys are the mnemonic string name of the instruction and the value is another dictionary that defines the instructions arguments configuration and byte code. 
