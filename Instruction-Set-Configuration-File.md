@@ -17,9 +17,9 @@ As an illustrative example, consider this assembly instruction:
   mov a,[$8000]      ; copy value at address $8000 into register A
 ```
 
-In this case, the mnemonic `mov` and the operands `a` (for register add) and `[...]` (for an indirect value) all generate values that will be used to form the instruction's to form the instruction's byte code. The `$8000` numeric value is the parameter to the `[...]` operand and follows the instruction byte code when forming the total machine code. The diagram below illustrated this.
+In this case, the mnemonic `mov` and the operands `a` (for register `A`) and `[...]` (for an indirect value) all generate values that will be used to form the instruction's to form the instruction's byte code. The `$8000` numeric value is the argument to the `[...]` operand and follows the instruction byte code when forming the total machine code. The diagram below illustrated this.
 ```
-   Byte 0     Byte 1   Byte 2
+    Byte 0    Byte 1   Byte 2
   ========== ======== ========
   01 001 110 00000000 10000000
   -- --- --- -----------------
