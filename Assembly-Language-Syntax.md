@@ -32,7 +32,7 @@ constant_var = 10204
 ```
 
 ### Register Labels
-A register label is defined in the [instruction set configuration file](./Instruction-Set-Configuration-File.md). It is used to represent hardware registers in operands of instructions.
+A register label is defined in the [instruction set configuration file](./Instruction-Set-Configuration-File). It is used to represent hardware registers in operands of instructions.
 
 ## Instructions
 Instruction are converted into byte code. It is composed of a specific instruction mnemonic and an option list of operands according to this format:
