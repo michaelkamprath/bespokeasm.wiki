@@ -181,7 +181,7 @@ start:
 ; Registers used: A
 ;
 factorial:
-  mv [sp+2],a       ; copy the N value to A register
+  mov [sp+2],a      ; copy the N value to A register
   je f_stop,1       ; jump to f_stop if A is 1
   sub 1             ; subtract 1 from A to get (N-1)
   push a            ; put the n-1 value on the stack
