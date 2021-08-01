@@ -25,7 +25,7 @@ Numeric expressions that can be resolved at compile time are supported. A numeri
 | `*` | Multiply |
 | `/` | Divide |
 | `&` | Bit-wise AND |
-| `|` | Bit-wise OR |
+| `\|` | Bit-wise OR |
 | `^` | Bit-wise XOR |
 | `(` and `)` | Expression grouping. Parenthesis must be paired |
 
