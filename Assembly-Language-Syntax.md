@@ -16,7 +16,20 @@ Anytime a numeric values is to be expressed, whether it be a immediate value or 
 
 ### Numeric Expressions
 
+Numeric expressions that can be resolved at compile time are supported. A numeric expression can be composed of any number of explicit numeric values, address labels, constant labels, or numeric operators. The supported operators are:
 
+| Operator | Description |
+|:-:|:--|
+| `+` | Addition |
+| `-` | Subtraction |
+| `*` | Multiply |
+| `/` | Divide |
+| `&` | Bit-wise AND |
+| `|` | Bit-wise OR |
+| `^` | Bit-wise XOR |
+| `(` and `)` | Expression grouping. Parenthesis must be paired |
+
+Note that numeric expressions are not the same thing as an offset for a register indirect [addressing mode](#addressing-modes), though the offset value can be expressed as a numeric expression.
 ## Label
 A label is a string that can be resolved at compile time to a specific numeric value. Labels can be composed of  alphanumeric characters and the underscore `_`. All labels must be distinct.
 ### Address Label
@@ -31,8 +44,10 @@ A constant is a special label that has an explicitly assigned numeric value. Con
 constant_var = 10204
 ```
 
+Constants cannot be assign a numeric expression, they must be assigned an explicit numeric value.
+
 ### Register Labels
-A register label is defined in the [instruction set configuration file](./Instruction-Set-Configuration-File). It is used to represent hardware registers in operands of instructions.
+A register label is defined in the [instruction set configuration file](./Instruction-Set-Configuration-File). It is used to represent hardware registers in operands of instructions. Note that address and constant labels cannot use a string that has been declared a register label.
 
 ## Instructions
 Instruction are converted into byte code. It is composed of a specific instruction mnemonic and an option list of operands according to this format:
