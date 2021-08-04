@@ -27,7 +27,7 @@ Numeric expressions that can be resolved at compile time are supported. A numeri
 | `&` | Bit-wise AND |
 | `\|` | Bit-wise OR |
 | `^` | Bit-wise XOR |
-| `(` and `)` | Expression grouping. Parenthesis must be paired |
+| `(` and `)` | Expression grouping. Parenthesis must be paired. |
 
 Note that numeric expressions are not the same thing as an offset for a register indirect [addressing mode](#addressing-modes), though the offset value can be expressed as a numeric expression.
 ## Label
