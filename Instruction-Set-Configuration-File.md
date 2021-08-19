@@ -68,7 +68,7 @@ The `instructions` section is where the supported instruction mnemonics are defi
 
 | Option Key | Value Type | Description |
 |:-:|:-:|:--|
-| `byte_code` | dictionary | A dictionary that descriptor the byte code that should be emitted to indicate the instruction. The key and values that must be present are:<br><ul><li>`value` - The value of the byte code</li><li>`size` - The bit size of the byte code. The value will be masked to this bit size.</li> |
+| `byte_code` | dictionary | A dictionary that descriptor the byte code that should be emitted to indicate the instruction. The key and values that must be present are:<br><ul><li>`value` - The value of the byte code</li><li>`size` - The bit size of the byte code. The value will be masked to this bit size.</li><li>`endian` - _(Optional)_ The endian of the instruction prefix byte code. Useful only if the instruction byte code bits size is greater than 8. Defaults to the `general` endian setting.  |
 | `operands` | dictionary | A dictionary that configures the set of operands that are allowed for this instruction mnemonic. The key and values that are used in this dictionary are described in the table below. If not present, then the instruction mnemonic is assumed to have no operands. |
 
 ### `operands` Configuration
