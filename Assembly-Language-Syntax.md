@@ -1,6 +1,6 @@
 # General Assembler Syntax
 * Each line pertains to at most one instruction or label
-* Whitespace is generally ignored except for the minimal amount required to seperate parts of an instruction.
+* Whitespace is generally ignored except for the minimal amount required to separate parts of an instruction.
 * Any characters after and including a semicolon `;` on any given line are consider to be comments
 
 ## Numeric Values
@@ -30,14 +30,15 @@ Numeric expressions that can be resolved at compile time are supported. A numeri
 | `(` and `)` | Expression grouping. Parenthesis must be paired. |
 
 Note that numeric expressions are not the same thing as an offset for a register indirect [addressing mode](#addressing-modes), though the offset value can be expressed as a numeric expression.
-## Label
-A label is a string that can be resolved at compile time to a specific numeric value. Labels can be composed of  alphanumeric characters and the underscore `_`. All labels must be distinct.
-### Address Label
+## Labels
+A label is a string that can be resolved at compile time to a specific numeric value. Labels can be composed of  alphanumeric characters and the underscore `_`, and cannot start with a number. All labels must be distinct.
+### Label Types
+#### Address Label
 An address label represents a specific address in the byte sequence being assembled. A label does not generate byte code on its own, but can be used as an instruction argument to specify a specific address value. A label's address value is implied by its relative location among the lines to be assembled.
 
 A label is represented by any alphanumeric character string the immediately precedes a colon `:`. There will be only one label allowed per line.
 
-### Constant Label
+#### Constant Label
 A constant is a special label that has an explicitly assigned numeric value. Constants can be placed anywhere in the assembly code, as its value is only set by the assigned value. Assignment uses the following syntax based on the `=` sign:
 
 ```asm
@@ -46,8 +47,17 @@ constant_var = 10204
 
 Constants cannot be assign a numeric expression, they must be assigned an explicit numeric value.
 
-### Register Labels
+#### Register Labels
 A register label is defined in the [instruction set configuration file](./Instruction-Set-Configuration-File). It is used to represent hardware registers in operands of instructions. Note that address and constant labels cannot use a string that has been declared a register label.
+
+### Label Scope
+Both address labels and constant labels can be defined to be applicable only in a given scope. A scope defines to what extend a label is visible and usable by other lines of code. The allowed scopes are:
+
+* **Global** - The label is visible and usable by all lines of code.
+* **File** - The label is visible and usable by only those lines of code sourcing form the same file as the label is defined in. A label is made to be in the file scope when it's name is prefixed by a `_` character. 
+* **Local** - The label is visible and usable by only those lines in between the the same two non-Local labels within the same source file that the local label is defined in between. A label is made to be in the local scope when it's name is prefixed with a `.` character. 
+  * If the line of code precedes the first non-local label in a source file or is in between a `.org` directive and a non-local label, then local labels cannot be defined.
+  * A local scope label is only definable and usable between two non-local labels in the same source file, or between a non-local label and then an `.org` directive in the same source file, or between a non-local label and the end of file
 
 ## Instructions
 Instruction are converted into byte code. It is composed of a specific instruction mnemonic and an option list of operands according to this format:
@@ -162,7 +172,7 @@ increment:
 ```
 
 ## Recursion with Subroutines
-Here is an example that employs an instruction set that enable subroutines (`call`, `rts`), a stack (`push`, `pop`) and indirect addressing modes. It uses 16-bit addressing and little endian. The example configuration file for this instruction set is here. Also assumes a memory map with $0000 is the start of ROM and $8000 is the start of RAM.
+Here is an example that employs an instruction set that enable subroutines (`call`, `rts`), a stack (`push`, `pop`) and indirect addressing modes. It uses 16-bit addressing and little endian. The example configuration file for this instruction set is here. Also assumes a memory map with `$0000` is the start of ROM and `$8000` is the start of RAM.
 ```asm
 
 ;
@@ -197,7 +207,7 @@ start:
 ;
 factorial:
   mov [sp+2],a      ; copy the N value to A register
-  je f_stop,1       ; jump to f_stop if A is 1
+  je .end,1       ; jump to f_stop if A is 1
   sub 1             ; subtract 1 from A to get (N-1)
   push a            ; put the n-1 value on the stack
   call factorial    ; recurse into factorial
@@ -207,7 +217,7 @@ factorial:
   call multiply     ; call multiply subroutine
   pop               ; pop factorial(n-1) from stack
   pop               ; pop N-value from stack
-f_stop:
+.end:               ; local-scope label indicating the end of the subroutine
   rts               ; return from subroutine. Register A contains factorial(N)
 
 ; multiply subroutine
@@ -224,19 +234,19 @@ f_stop:
 ;
 multiply:
   mov [sp+2],a     ; copy the multiplicand to A
-  je m_zero,0      ; jump to zero handler if multiplicand is 0
+  je .zero,0       ; jump to zero handler if multiplicand is 0
   mov a,b          ; copy multiplicand to B to set up for add loop
   mov [sp+3],i     ; copy multiplier to I
   dec i            ; decrement I for 0-based loop
-  jc m_zero        ; was multiplier zero? If so, carry was set on the dec so jump to m_zero             
-m_loop:
-  jz m_done        ; jump to done if multiplier counter is now zero
+  jc .zero         ; was multiplier zero? If so, carry was set on the dec so jump to m_zero             
+.loop:             ; local scope label indicating the start of the sumnation loop
+  jz .end          ; jump to done if multiplier counter is now zero
   add b            ; add b to a
   dec i            ; decrement multiplier counter
-  jmp m_loop       ; restart addition loop
-m_zero:
+  jmp .loop        ; restart addition loop
+.zero:             ; local scope label indicating when a 0-multiplicand is handled
   mov a,0          ; set the return value to zero
-m_done:
+.end:              ; local-scope label indicating the end of the subroutine
   rts              ; return from subroutine
 
 ```
