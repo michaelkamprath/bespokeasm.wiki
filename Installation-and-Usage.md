@@ -25,3 +25,4 @@ Supported options to the `compile` command are:
 * `--binary-fill`/`-f` - The byte value that should be used to fill empty addresses when generating binary image of a specific size. Defaults to `0`.
 * `--pretty-print`/`-p` - When present, will emit a human readable version of the compilation. Does not emit automatically generate fill bytes, but will emit bytes created via directives such as `.zerountil`. 
 * `--verbose`/`-v` - Verbose output. Can be replicated for higher levels of verbosity, for example, `-vvv` will have a more verbose output than `-v`.
+* `-include`/`-I` - Include a specific directory in the search path for `#include` files in addition to the default search directory (the containing directory of the target assembly file). Multiple include directories can be indicated with multiple instances of this option.

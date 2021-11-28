@@ -31,7 +31,8 @@ Numeric expressions that can be resolved at compile time are supported. A numeri
 
 Note that numeric expressions are not the same thing as an offset for a register indirect [addressing mode](#addressing-modes), though the offset value can be expressed as a numeric expression.
 ## Labels
-A label is a string that can be resolved at compile time to a specific numeric value. Labels can be composed of  alphanumeric characters and the underscore `_`, and cannot start with a number. All labels must be distinct.
+A label is a string that can be resolved at compile time to a specific numeric value. Labels can be composed of  alphanumeric characters and the underscore `_`, and cannot start with a number. All labels must be distinct. A label cannot have an equivalent name as any directive, and non-register labels cannot have the same name as a register label.
+
 ### Label Types
 #### Address Label
 An address label represents a specific address in the byte sequence being assembled. A label does not generate byte code on its own, but can be used as an instruction argument to specify a specific address value. A label's address value is implied by its relative location among the lines to be assembled.
@@ -54,8 +55,8 @@ A register label is defined in the [instruction set configuration file](./Instru
 Both address labels and constant labels can be defined to be applicable only in a given scope. A scope defines to what extend a label is visible and usable by other lines of code. The allowed scopes are:
 
 * **Global** - The label is visible and usable by all lines of code.
-* **File** - The label is visible and usable by only those lines of code sourcing form the same file as the label is defined in. A label is made to be in the file scope when it's name is prefixed by a `_` character. 
-* **Local** - The label is visible and usable by only those lines in between the the same two non-Local labels within the same source file that the local label is defined in between. A label is made to be in the local scope when it's name is prefixed with a `.` character. 
+* **File** - The label is visible and usable by only those lines of code sourcing form the same file as the label is defined in. A label is made to be in the file scope when its name is prefixed by a `_` character. 
+* **Local** - The label is visible and usable by only those lines in between the the same two non-Local labels within the same source file that the local label is defined in between. A label is made to be in the local scope when its name is prefixed with a `.` character. 
   * If the line of code precedes the first non-local label in a source file or is in between a `.org` directive and a non-local label, then local labels cannot be defined.
   * A local scope label is only definable and usable between two non-local labels in the same source file, or between a non-local label and then an `.org` directive in the same source file, or between a non-local label and the end of file
 
@@ -130,6 +131,17 @@ int32_value:
 	.4byte $deadbeef
 ```
 
+### Include Other Files
+Additional assembly files other than the target file indicated in the command invocation can be included in the compilation. This is done with the `#include` directive. The specific format is:
+```asm
+#include "filename.asm"
+```
+Where `filename.asm` is the name of the file desired to be included. BespokeASM will search the include directories to find a file with the indicated filename. The include directory list includes the directory that contains the target file identified on command invocation, and any additional include directories identified by arguments to the command invocation. 
+
+When an assembly file is included by this directive, it is functionally equivalent to the the contents of the included file be present where the `#include` directive is. If `.org` directives are used in the included file, care should be taken such that the address of instructions do not collide between source files. BespokeASM will error if it detects that two or more instructions occupy the same address. 
+
+The inclusion of assembly files can be nested. However, BespokeASM will error if any given file ends up being included more than once.
+
 # Examples
 ## Ben Eater SAP-1
 The following example using the instruction set for [Ben Eater's SAP-1 Breadboard CPU](https://eater.net/8bit). 
@@ -173,6 +185,7 @@ increment:
 
 ## Recursion with Subroutines
 Here is an example that employs an instruction set that enable subroutines (`call`, `rts`), a stack (`push`, `pop`) and indirect addressing modes. It uses 16-bit addressing and little endian. The example configuration file for this instruction set is here. Also assumes a memory map with `$0000` is the start of ROM and `$8000` is the start of RAM.
+
 ```asm
 
 ;
