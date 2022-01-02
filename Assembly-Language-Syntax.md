@@ -73,16 +73,20 @@ MNEMONIC [OPERAND1[, OPERAND2[...]]]
 ### Addressing Modes
 BespokeASM supports several addressing mode notations for instruction operands, though the precise meaning of each is defined by the instruction set configuration file and the hardware.  Explained here is the nominal application of each addressing mode notation.
 
-| Mode | Notation | Description |
-|:-:|:-:|:--|
-| Immediate |`numeric_expression` | A constant value to be used as an operand. The constant value is indicated by a numeric expression. |
-| Indirect | `[numeric_expression]`| A value that resides at a memory address indicated by a constant value. The constant value memory address is indicated by a numeric expression. |
-| Register | `register_label` | The value in a specified register. The register is indicated by a [register label](#register-labels). |
-| Register Indirect | `[register_label + offset]`| The specified register contains a memory address where the value is. An offset can be provided which should be added to the value in the register get the memory address where the desired value is. The register is indicated by a [register label](#register-labels), and the offset is provided as a numeric expression and follows the register label with a `+` or `-` sign in between it and and the register label. |
+| Mode | Notation | Description | Hardware Expectations |
+|:-:|:-:|:--|:--|
+| Immediate |`numeric_expression` | A constant value to be used as an operand. The constant value is indicated by a numeric expression. | Values embedded I program byte code should be generally readable. |
+| Indirect | `[numeric_expression]`| A value that resides at a memory address indicated by a constant value. The constant value memory address is indicated by a numeric expression. | Ability to set a memory address register or similar. |
+| Register | `register_label` | The value in a specified register. The register is indicated by a [register label](#register-labels). | Hardware registers that are generally accessible. |
+| Indirect Register | `[register_label + offset]`| The specified register contains a memory address where the value is. An offset can be provided which should be added to the value in the register get the memory address where the desired value is. The register is indicated by a [register label](#register-labels), and the offset is provided as a numeric expression and follows the register label with a `+` or `-` sign in between it and and the register label. | Hardware registers that can set the memory address used to access memory devices. In order to support offsets, there should be the ability to produce a memory address by adding a value to the register value without necessarily changing the register value. |
+| Indirect Indexed Register | `[register_label + offset_operand]` | Similar to **Indirect Register**, except that the offset can be set by any other addressing mode operand. When the configure offset operant is a numeric type, this behaves the same as **Indirect Register** except that the offset can only be `+` to the register, and there are no bounds checking on the value. The true value of this addressing mode is when the offset operand is configured to be **Register**, **Indirect Register** or **Indirect** value. | Similar hardware needs as **Indirect Register**, with the general ability to set the offset value from any configured offset operand source. |
 
 
 ## Directives
-Directives tell the assembler to do specific things when creating the byte code. Directives start with a period `.`. There are a few directives supported:
+Directives tell the assembler to do specific things when creating the byte code. Directives start with a period `.` or a hash `#`. 
+
+### Addressing and Byte Code
+There are a few addressing and byte code generation directives supported:
 
 | Directive | Description |
 |:--|:--|
@@ -90,8 +94,6 @@ Directives tell the assembler to do specific things when creating the byte code.
 | `.fill N, Y` | Fills the next `N` bytes with the byte value `Y` |
 | `.zero N` | Shorthand for `.fill N, 0` |
 | `.zerountil X` | Fills the next bytes up to and including address `X` with the value of `0`. Will emit nothing if address `X` is less than the address location of this directive. |
-
-Also supported are data directives, described below.
 
 ### Data
 A data directive allows for explicitly set byte code. Like an instruction, its relative position in the assembly code defines its memory address, but unlike the instruction the byte code edited is directly defined in the assembly code. When paired with a label, a data directive can be used to define variables and other memory blocks.
@@ -103,10 +105,11 @@ The data directives have several forms, each indicating how much data is being d
 |`.byte`| 1 byte | Variable | N/A |
 | `.2byte` | 2 bytes | Variable | Default |
 | `.4byte` | 4 bytes | Variable | Default |
+| `.cstr` | 1 byte | Variable | N/A |
 
 The syntax of usage is simply the directive followed the a data values to be written. More than one value can be provided by a comma separated list of values or labels/constants. The value assembled into the byte code will be masked by the data value size of the directive.
 
-The `.byte` directive can be used to define character strings delineated by a `"` or `'`. Quotes and apostrophes within the quoted string should be escaped. The data values generated will be the ASCII values for each character in the string, terminated by a zero value (C-style strings). 
+The `.byte` or `.cstr` directive can be used to define character strings delineated by a `"` or `'`. Quotes and apostrophes within the quoted string should be escaped. The data values generated will be the ASCII values for each character in the string. Python-style character escapes (e.g., `\t`, `\n`, `\x21`) can be used. The `.cstr` directive can be used only with strings and will appends a null (zero) value byte at the end of the string. 
 
 For multi-byte types (`.2byte`, `.4byte`, etc), the endian representation of each individual value uses the configured default endianness specified in the instruction set configuration file. 
 
@@ -252,7 +255,7 @@ multiply:
   mov [sp+3],i     ; copy multiplier to I
   dec i            ; decrement I for 0-based loop
   jc .zero         ; was multiplier zero? If so, carry was set on the dec so jump to m_zero             
-.loop:             ; local scope label indicating the start of the sumnation loop
+.loop:             ; local scope label indicating the start of the summation loop
   jz .end          ; jump to done if multiplier counter is now zero
   add b            ; add b to a
   dec i            ; decrement multiplier counter
