@@ -134,8 +134,9 @@ int32_value:
 	.4byte $deadbeef
 ```
 
-### Include Other Files
-Additional assembly files other than the target file indicated in the command invocation can be included in the compilation. This is done with the `#include` directive. The specific format is:
+### Preprocessor
+#### Include Other Files
+Additional assembly files other than the target file indicated in the command invocation can be included in the compilation. This is done with the `#include` preprocessor directive. The specific format is:
 ```asm
 #include "filename.asm"
 ```
@@ -145,6 +146,22 @@ When an assembly file is included by this directive, it is functionally equivale
 
 The inclusion of assembly files can be nested. However, BespokeASM will error if any given file ends up being included more than once.
 
+#### Require Language Version
+An assembly source file can require a version check of the assembly language version as identified `identifier` key of [the General section](./Instruction-Set-Configuration-File#general) of the assembly language configuration file being used for compilation. This is done using a `#require` preprocessor directive. The specific format is:
+```asm
+#require "language-id comparator version-string"
+```
+where:
+* `language-id` is the language `name` value in the `identifier` block of the general configuration section.
+* `comparator` is a comparison operator, such as `>=`, `>`, `==`, etc. The most common comparison operator will be `>=`.
+* `version-string` is a semantic version string, e.g. `1.2.3`
+
+The version check is done at the moment the line with the `#require` preprocessor directive is processed. This means any given code file can have multiple `#require` checks. This is useful if you want to enforce a version range. For example:
+```asm
+#require "test-lang >= 0.5.0"
+#require "test-lang < 1.0.0"
+```
+This would requires that the configuration file being used for compilation be for the language with the name `test-lang` and be a version between `0.5.0` inclusive and `1.0.0` exclusive. 
 # Examples
 ## Ben Eater SAP-1
 The following example using the instruction set for [Ben Eater's SAP-1 Breadboard CPU](https://eater.net/8bit). 
