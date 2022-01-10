@@ -71,7 +71,7 @@ MNEMONIC [OPERAND1[, OPERAND2[...]]]
 
 
 ### Addressing Modes
-BespokeASM supports several addressing mode notations for instruction operands, though the precise meaning of each is defined by the instruction set configuration file and the hardware.  Explained here is the nominal application of each addressing mode notation.
+BespokeASM supports several addressing mode notations for instruction operands, though the precise meaning of each is defined by the instruction set configuration file and the hardware that the instruction set will run on.  Explained here is the nominal application of each addressing mode notation.
 
 | Mode | Notation | Description | Hardware Expectations |
 |:-:|:-:|:--|:--|
