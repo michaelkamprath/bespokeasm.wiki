@@ -77,6 +77,7 @@ BespokeASM supports several addressing mode notations for instruction operands, 
 |:-:|:-:|:--|:--|
 | Immediate |`numeric_expression` | A constant value to be used as an operand. The constant value is indicated by a numeric expression. | Values embedded I program byte code should be generally readable. |
 | Indirect | `[numeric_expression]`| A value that resides at a memory address indicated by a constant value. The constant value memory address is indicated by a numeric expression. | Ability to set a memory address register or similar. |
+|Deferred | `[[numeric_expression]]` | The numeric constant value indicated by a numeric expression represents an address at which is the value of another address  where the value of interest resides. Basically, this is a doubly dereferenced memory address. Note the use of double square brackets in the notation. | Ability to follow a doubly dereferenced memory address. |
 | Register | `register_label` | The value in a specified register. The register is indicated by a [register label](#register-labels). | Hardware registers that are generally accessible. |
 | Indirect Register | `[register_label + offset]`| The specified register contains a memory address where the value is. An offset can be provided which should be added to the value in the register get the memory address where the desired value is. The register is indicated by a [register label](#register-labels), and the offset is provided as a numeric expression and follows the register label with a `+` or `-` sign in between it and and the register label. | Hardware registers that can set the memory address used to access memory devices. In order to support offsets, there should be the ability to produce a memory address by adding a value to the register value without necessarily changing the register value. |
 | Indirect Indexed Register | `[register_label + offset_operand]` | Similar to **Indirect Register**, except that the offset can be set by any other addressing mode operand. When the configure offset operant is a numeric type, this behaves the same as **Indirect Register** except that the offset can only be `+` to the register, and there are no bounds checking on the value. The true value of this addressing mode is when the offset operand is configured to be **Register**, **Indirect Register** or **Indirect** value. | Similar hardware needs as **Indirect Register**, with the general ability to set the offset value from any configured offset operand source. |
@@ -124,8 +125,10 @@ single_bytes:
     .byte $EF
 byte_list:
     .byte $DE, 0xAD, const_value, $EF
-test_str:
+str_with_no_terminating_null:
     .byte "It\'s a test string"
+str_with_terminating_null:
+    .cstr "It\'s a test string"
 
 int16_value:
 	.2byte $dead, $beef
