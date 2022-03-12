@@ -37,7 +37,10 @@ A label is a string that can be resolved at compile time to a specific numeric v
 #### Address Label
 An address label represents a specific address in the byte sequence being assembled. A label does not generate byte code on its own, but can be used as an instruction argument to specify a specific address value. A label's address value is implied by its relative location among the lines to be assembled.
 
-A label is represented by any alphanumeric character string the immediately precedes a colon `:`. There will be only one label allowed per line.
+A label is represented by any alphanumeric character string the immediately precedes a colon `:`. There will be only one label allowed per line. However, a label can be followed by either a directive or an instruction on the same line. For example, this is valid:
+```asm
+a_label: .byte $22        ; directive on same line as label
+```
 
 #### Constant Label
 A constant is a special label that has an explicitly assigned numeric value. Constants can be placed anywhere in the assembly code, as its value is only set by the assigned value. Assignment uses the following syntax based on the `=` sign:
