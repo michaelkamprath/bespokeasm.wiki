@@ -55,7 +55,7 @@ Constants cannot be assign a numeric expression, they must be assigned an explic
 A register label is defined in the [instruction set configuration file](./Instruction-Set-Configuration-File). It is used to represent hardware registers in operands of instructions. Note that address and constant labels cannot use a string that has been declared a register label.
 
 ### Label Scope
-Both address labels and constant labels can be defined to be applicable only in a given scope. A scope defines to what extend a label is visible and usable by other lines of code. The allowed scopes are:
+Both address labels and constant labels can be defined to be applicable only in a given scope. A scope defines to what extent a label is visible and usable by other lines of code. The allowed scopes are:
 
 * **Global** - The label is visible and usable by all lines of code.
 * **File** - The label is visible and usable by only those lines of code sourcing form the same file as the label is defined in. A label is made to be in the file scope when its name is prefixed by a `_` character. 
