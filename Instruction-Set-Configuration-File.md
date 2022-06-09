@@ -1,8 +1,8 @@
 # Description
-The instruction set configuration file enables you to define the instruction set and assembly language features that will be used by BespokeASM to assemble byte code. This configuration file can be made using JSON or YAML. 
+The instruction set configuration file enables you to define the instruction set and assembly language features that will be used by **BespokeASM** to assemble byte code. This configuration file can be made using JSON or YAML. 
 
 ## Machine Code Compilation
-The purpose of this configuration file is to control how machine code should be compiled for the instruction set. BespokeASM has a fix method for compiling machine for for any given instruction. The standard form or an instruction is:
+The purpose of this configuration file is to control how machine code should be compiled for the instruction set. **BespokeASM** has a fix method for compiling machine for for any given instruction. The standard form or an instruction is:
 
 ```
   MNEMONIC [OPERAND1[, OPERAND2[, ...]]]
@@ -36,15 +36,15 @@ In this case, the mnemonic `mov` and the operands `a` (for register `A`) and `[.
 The configuration has the following main sections:
 
 ## General
-The `general` section defines the general configuration of BespokeASM and various assembly language features. The supported options are:
+The `general` section defines the general configuration of **BespokeASM** and various assembly language features. The supported options are:
 
 | Option Key | Value Type | Description |
 |:-:|:-:|:--|
 | `address_size` | integer |  The number of bits that is required to represent a memory address. |
 | `endian` | string | _(Optional)_ Defines of the endianness of multibyte values. Allowed values are `big` and `little`. If not present, this option defaults to `big`. |
 | `registers` | list[string] | _(Optional)_ A list of [register labels](./Assembly-Language-Syntax#register-labels) that will be used in this instruction set. Anything that is declared as a register label cannot be used as a constant or address label, and anything not declared as a register label cannot be used an a register operand. If not present, no register labels are defined. |
-| `min_version` | string | _(Optional)_ The minimum version of BespokeASM that this instruction set configuration file will work with.  If provided, BespokeASM will also do a counter-minimum version check to make sure this instruction set configuration file has the schema it is expecting. |
-| `identifier` | dictionary | _(Optional)_ Configures name and version information for the assembly language defined by this configuration file. This field is used both by language extension generation and source code language requirements. Contains the following key/value items:<br><ul><li>`name` - The name of the assembly language. Should not contain spaces, but hyphens and underscores are OK.</li><li>`version` - The version of the assembly language. Should be expressed as a semantic version, e.g. "0.1.3".</li><li>`extension` - _(Optional)_ The file extension (not including the period) used to identify source files containing this assembly language. Defaults to `asm`. BespokeASM will compile any text, but this extension is used primarily by language extensions to identify specific assembly language versions.</li></ul> |
+| `min_version` | string | _(Optional)_ The minimum version of **BespokeASM** that this instruction set configuration file will work with.  If provided, **BespokeASM** will also do a counter-minimum version check to make sure this instruction set configuration file has the schema it is expecting. |
+| `identifier` | dictionary | _(Optional)_ Configures name and version information for the assembly language defined by this configuration file. This field is used both by language extension generation and source code language requirements. Contains the following key/value items:<br><ul><li>`name` - The name of the assembly language. Should not contain spaces, but hyphens and underscores are OK.</li><li>`version` - The version of the assembly language. Should be expressed as a semantic version, e.g. "0.1.3".</li><li>`extension` - _(Optional)_ The file extension (not including the period) used to identify source files containing this assembly language. Defaults to `asm`. **BespokeASM** will compile any text, but this extension is used primarily by language extensions to identify specific assembly language versions.</li></ul> |
 |`origin`| integer | _(Optional)_ Defines the starting origin address for byte code generated with this configuration file. The starting origin defaults to an address of `0` if this option is not present. This setting can be overridden in code with the `.org` directive. |
 
 ## Predefined Values
@@ -61,7 +61,7 @@ This subsection of `predefined` is identified with the `constants` key, and cont
 |`value`| integer | The integer value that will be assigned to this constant. |
 
 ### Memory Blocks
-Memory blocks can be predefined. These can be used to represent sections in memory that pertain to certain hardware features of the system that the instruction set pertains to, or can be used to reserve sections of memory for common uses, such as buffers. BespokeASM will generate an error if the addresses of compiled code or data should ever overlap with predefined memory blocks.
+Memory blocks can be predefined. These can be used to represent sections in memory that pertain to certain hardware features of the system that the instruction set pertains to, or can be used to reserve sections of memory for common uses, such as buffers.  **BespokeASM**  will generate an error if the addresses of compiled code or data should ever overlap with predefined memory blocks.
 
 This subsection of `predefined` is identified with the `memory` key, and contains a list of dictionaries with the following keys/values:
 
@@ -70,7 +70,7 @@ This subsection of `predefined` is identified with the `memory` key, and contain
 |`name`| string | The label string that the first address value in this memory block will be assigned to. This case sensitive label string them can be used at compile time to reference the assigned address value. |
 |`address`| integer | The start address of the memory block |
 |`size`| integer | The number of bytes associated with this memory block. Should be at least 1. |
-|`value`| integer | _(Optional)_ The byte value this memory block will be filled with when the BespokeASM generates a binary image for compiled code. If not present, the default value of `0` is used. |
+|`value`| integer | _(Optional)_ The byte value this memory block will be filled with when the **BespokeASM** generates a binary image for compiled code. If not present, the default value of `0` is used. |
 
 ## Operand Sets
 
@@ -90,7 +90,7 @@ The operand configuration dictionary is used to specify the assembly behavior of
 | `argument` | dictionary | Configures how the operand argument will be emitted into the machine code. Must be present for the `numeric`, `numeric_indirect`, `enumeration `, and `numeric_enumeration` operand types. Ignored for all other types.<br><br>The dictionary contains the following keys:<br><ul><li>`size` -  integer - The bit size for the operand argument. The emitted value will be masked to this bit size.</li><li>`byte_align` - boolean - Indicates whether the argument value should be aligned to the next whole byte, or can be packed immediately after the prior section's last bit.</li><li>`endian` - string - _(Optional)_ The endianness that should be used for this argument. If not present, the default endianness configured in the `general` section will be used.</li><li>`value_dict` - Only used with the `enumeration` and `numeric_enumeration` operand types. Contains a dictionary that defines the mapping of the operand value to the byte code that should be generated for that operand value. `enumeration` operands types can use strings as the dictionary keys, while `numeric_enumeration` operand types must use integer as the keys.</li><br>
 | `register` | string | The assembly code representation of the register value to be used for this operand. Must be one of the register values listed in the `registers` list of the `general` section. Must be present for the `register`, `register_indirect`, and `indirect_indexed_register` operand types, ignore for all other operand types. |
 | `offset` | dictionary | Configures the offset value that is optional for the `register_indirect` operand type. Ignored for all other types. If not present, then no offset is enabled, and no argument value will be emitted in the machine code. If `offset` values are enabled, this operand will generate an argument value in the machine code equal to the offset value specified in the assembly code. The compiler will still permit not specifying an offset for a `register_indirect` instruction configured to enabled offsets. In this case, the offset of zero is implied and will be emitted as the argument value.<br><br>The dictionary contains the following keys:<br><ul><li>`size` -  integer - The bit size for the operand offset. The emitted value will be masked to this bit size.</li><li>`byte_align` - boolean - Indicates whether the offset value should be aligned to the next whole byte, or can be packed immediately after the prior section's last bit.</li><li>`endian` - string - _(Optional)_ The endianness that should be used for this offset. If not present, the default endianness configured in the `general` section will be used.</li><br>|
-| `index_operands` | dictionary | Configures the allowed offset operands for the `indirect_indexed_register` operand type. Contains a dictionary, where the key is an internal name for each offset operand option, and the value is an operand configuration formatted the same as described in this table. When compiling, BespokeASM will attempt to match one operand listed in `index_operands`. </br></br>Note that the byte code of the matched index operand will be appended to this operand's configured byte code to form the overall byte code for this operand. If the matched index operand generates an argument, that will be appended to this operand's arguments, if any.|
+| `index_operands` | dictionary | Configures the allowed offset operands for the `indirect_indexed_register` operand type. Contains a dictionary, where the key is an internal name for each offset operand option, and the value is an operand configuration formatted the same as described in this table. When compiling, **BespokeASM** will attempt to match one operand listed in `index_operands`. </br></br>Note that the byte code of the matched index operand will be appended to this operand's configured byte code to form the overall byte code for this operand. If the matched index operand generates an argument, that will be appended to this operand's arguments, if any.|
 
 Note that this configuration dictionary is used both by the Operand Set configuration and the configuration of specific operands in various aspects of the configuration file.  
 ## Instructions
@@ -111,8 +111,77 @@ The `operands` configuration of a specific instruction requires at least one of 
 | `operand_sets` | dictionary | _(Optional)_ Present if operand sets are used to configure the operands of the mnemonic. Contains the following keys and values:<br><ul><li>`list` - A list of names for the operand sets to be used as the operand options for this instruction. Must have `count` number of items in the list, and the position in the list pertains to the position of the operand.</li><li>`disallowed_pairs` - _(Optional)_ A list of operand name tuples that represents combinations of operands from the configured operand sets that the compiler should not permit. The operand name is the key names of the `operand_values` dictionary for a given operand set. The tuple is expressed as a python-style list. For example, `[a, b]` is used to indicate a disallowed operand set for a mnemonic with two operands where the unallowed operand tuple is `a` from the first operand set in combination with `b` from the second operand set.</li><li>`reverse_argument_order` -  _(Optional)_ A boolean that indicates whether the machine code for the arguments should be emitted in reverse order. This is useful when it is more convenient for the microcode to process the last argument first, and then continued reverse order for the rest. Affects all operand combinations for the `operand_sets`, but only has any real impact for instruction operands that need 2 or more arguments emitted. Defaults to `false` if not present.</li></ul> |
 | `specific_operands` | dictionary | _(Optional)_ A dictionary of specific operand combination configurations that are allowed when assembling this instruction. Takes precedence over the operand combinations allowed in the `operand_sets` configuration for this instruction when both configure the same operand combination. The keys of this dictionary are arbitrary strings used internally to identify a specific operand configuration, and the values are the keys' operand configuration. Each operand configuration is a dictionary that contains the following keys and values:<br><ul><li>`list` - A dictionary of specific operand configurations. The key is an arbitrary string to internally identify the specific operand, and the value is an operand configuration formatted the same as [Operand Configuration Dictionary](#operand-configuration-dictionary).</li><li>`reverse_argument_order` -  _(Optional)_ A boolean that indicates whether the machine code for the arguments of this specific operand configuration should be emitted in reverse order. This is useful when it is more convenient for the microcode to process the last argument first, and then continued reverse order for the rest. Only has any real impact for instruction operands that need 2 or more arguments emitted. Defaults to `false` if not present.</li></ul>|
 
+### Instruction Macros
+Instruction macros are a way to make configurable sequences of instructions and then just just use a single instruction (macro) to insert that instruction sequence into the byte code. For example, if the ISA of the computer only has a single byte move instruction named `mov`, a two byte move instruction (macro) named `mov2` can be constructed from the following sequence of instructions:
+```asm
+     mov [addr1],[addr2]
+     mov [addr1+1],[addr2+1]
+```
+And then the byte code the would be generated by this sequence of instructions can be added through the assembly instruction `mov2 [addr1],[addr2]`.
+
+**BespokeASM** enables the ability for instruction macros to be defined in the ISA configuration file. Once defined, the macro mnemonic can be used in the assembly code identically to native instruction mnemonics, with the only noticeable difference being that instruction macros generate more byte code than native instructions. What **BespokeASM** does here is essentially run a pre-assembler that expand a macro instruction  into desired set of replacement instruction lines through a string parsing and replacement process. Then the constructed instruction lines are assembled with all the other instruction lines from the assembly code to generate the machine code.
+
+#### Defining Instruction Macros
+Macros are defined in the `macros` section of the configuration file. The section is structured similar to the `instructions` section in that the section is a dictionary where the keys are the mnemonic of the macro and the value is a list of distinct configurations for that macro. A macro configuration list is a list of dictionaries. Each dictionary has two elements, `operands` and `instructions`.
+
+The `operands` section is configured the same as [the `operands` section for instructions](#instruction-operands-configuration) is configured, however it is worth noting that since no byte code is emitted directly from a macro, any configuration provided for a macro's operand's byte code is ignored. The goal of the `operand` section for a macro is simply to define what the allowed types of operands are for a specific macro configurations.
+
+The `instructions` section of a macro definition lists in order the instruction templates that will be used to compile the instruction sequence that the macro will be expanded into. Each instruction is written as is to be assembled, the macro mechanism essentially replaces the macro instruction in the assembly code with the assembly code listed in `instructions`. However, before doing so, certain tokens that may be present in the `instruction` section get replaced with finalized values. The tokens are of the form `@YYY(x)`, where `YYY` is the token label, and `x` is an integer indicating what macro operand will be the source of its value. The first macro operand is represent by `x` being zero to `0`, the second is `1`, and so on. The following macro tokens are supported:
+
+* `@OP(x)` - Generates a value based on the whole string of the `x` macro operand.
+* `@ARG(x)` - Generates a value based on the argument numeric expression of the `x` macro operand
+* `@REG(x)` - Generates a value based on the register label used in the `x` macro operand.
+
+The specific value emitted by each macro token depends on the operand type that the `x` macro operand is configured to be in the `operands` section of this macro configuration. The following table lists what each macro token will generate for all supported operand types. 
+
+| Operand Type | _operand argument_</br></br>`@ARG(x)` | _operand register_</br></br>`@REG(x)` | _entire operand_</br></br>`@OP(x)` |
+|:--|:--|:--|:--|
+| `numeric` | The original numeric expression | *error* | The original numeric expression |
+| `indirect_numeric` | The numeric expression of the indirect address | *error* | The entire operand, including the `[ ]` brackets |
+| `deferred_numeric` | The numeric expression of the indirect address | *error* | The entire operand, including the `[[ ]]` brackets |
+| `register` | *error* | The register | The register |
+| `indirect_register` | The offset expression applied to the register | The register | The entire operand, including the `[ ]` brackets |
+| `indirect_indexed_register` | ? | The base register | The entire operand, including the `[ ]` brackets |
+|`enumeration` | The string of the enumeration value | *error* | The string of the enumeration value |
+| `numeric_enumeration ` | The numeric expression of the enumeration value | *error* | The numeric expression of the enumeration value |
+| `numeric_bytecode` | The original numeric expression | *error* | The original  numeric expression |
+| `empty` | *error* | *error* | *error* |
+
+##### Example
+To illustrate how to configure an macro, the the following is a nominal configuration for the `mov2` example discussed above:
+
+```yaml
+...
+macros:
+  mov2:
+    - operands:
+        count: 2
+        specific_operands:
+          indirect_indirect:
+            list:
+              iaddr1:
+                type: indirect_numeric
+                argument:
+                  size: 16
+                  byte_align: true
+              iaddr2:
+                type: indirect_numeric
+                argument:
+                  size: 16
+                  byte_align: true
+      instructions:
+        - "mov [@ARG(0)],[@ARG(1)]"
+        - "mov [@ARG(0)+1],[@ARG(1)+1]"
+...
+```
+
+##### Instruction Macro Considerations and Limitations
+* Macros definitions cannot define labels or constants, and cannot make use of directives. However, macro definitions can make use of labels and constants in expressions. It is strongly advised that the only [predefined labels and constants](#predefined-values) are used in macro definitions.
+* The instructions listed in the `instruction` section of a given instance of a macro definition are tightly coupled to the operands types configured for the macro in the `operands` section. If the instructions do not match what the macro operands would provide, then errors would be generated during assembly. While `operand_sets` can be used to configure a macro's operands, care should be taken to ensure all operands listed in the operand set are consistent with each other in terms of how the macro instructions will use it. If operands are inconsistent, a different configuration for the macro should be created in the list of configurations for a given macro. 
+
+
 # Examples
 
-Example configuration files can be found in [the `examples` directory of the BespokeASM repository](https://github.com/michaelkamprath/bespokeasm/tree/main/examples). 
+Example configuration files can be found in [the `examples` directory of the **BespokeASM** repository](https://github.com/michaelkamprath/bespokeasm/tree/main/examples). 
 
 
