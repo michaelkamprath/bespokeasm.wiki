@@ -1,7 +1,34 @@
 # General Assembler Syntax
-* Each line pertains to at most one instruction or label
-* Whitespace is generally ignored except for the minimal amount required to separate parts of an instruction.
-* Any characters after and including a semicolon `;` on any given line are consider to be comments
+The generally used syntax of a line of assembly code is one of the following forms:
+
+```asm
+{label:} instruction {operands} {; comment}
+
+constant_assignment {; comment}
+
+directive {; comment}
+
+{directive} label: {; comment}
+
+{label:} data_directive {data_value} {; comment}
+
+; {comment}
+```
+
+Where items in curly-braces `{..}` are optional.
+
+Furthermore:
+
+* Comments are prefixed with the semicolon `;`. Any characters after and including the first semicolon `;` on any given line are consider to be comments
+* Each line may contain multiple instructions, labels, or directives with the following limitations:
+    * Only one line comment is recognized per line.
+    * Instructions can only be followed by other instructions or a line comment.
+    * Preprocessor directives cannot share the line with any instruction, label or other directive.
+    * _While there might be some specific scenarios in which multiple sequential instructions on one line brings clarity and conciseness to the assembly code, having more than one instruction per line is generally discouraged because the assembly code will become difficult to debug and error messages can be confusing._
+* Whitespace is generally ignored except for the minimal amount required to separate parts in a line of code. Indentation can be used for code readability reasons with no impact on assembled code.
+* There is no explicit limit on line length.
+* Assembly code file extensions are not interpreted by the compiler, but they are used for syntax highlighting if supported by your editor. See [Installing Language Extensions](https://github.com/michaelkamprath/bespokeasm/wiki/Installation-and-Usage#installing-language-extensions) for more information. 
+
 
 ## Numeric Values
 Anytime a numeric values is to be expressed, whether it be a immediate value or a memory address, it can be written in decimal, hex, or binary form  as shown here:
@@ -18,16 +45,19 @@ Anytime a numeric values is to be expressed, whether it be a immediate value or 
 
 Numeric expressions that can be resolved at compile time are supported. A numeric expression can be composed of any number of explicit numeric values, address labels, constant labels, or numeric operators. The supported operators are:
 
-| Operator | Description |
-|:-:|:--|
-| `+` | Addition |
-| `-` | Subtraction |
-| `*` | Multiply |
-| `/` | Divide |
-| `&` | Bit-wise AND |
-| `\|` | Bit-wise OR |
-| `^` | Bit-wise XOR |
-| `(` and `)` | Expression grouping. Parenthesis must be paired. |
+| Operator | Description | Comment |
+|:-:|:--|:--|
+| `+` | Addition | |
+| `-` | Subtraction | |
+| `*` | Multiply | |
+| `/` | Divide | |
+| `%` | Modulo | So as to not be confused with a binary number, modulo operator `%` should be bounded by whitespace when used |
+| `&` | Bit-wise AND | |
+| `\|` | Bit-wise OR | |
+| `^` | Bit-wise XOR | |
+| `BYTEx(..)` | Byte value | Returns the value of the `x`-th byte of the expression contained in parenthesis. The `x` can only be a single digit, so `BYTE0(..)` through `BYTE9(..)` are allowed. Uses 0-based indexing where 0 is least significant byte regardless of endian setting. |
+| `LSB(..)` | LSB | Equivalent to `BYTE0(..)` |
+| `(..)` | Expression grouping | Parenthesis must be paired. |
 
 Note that numeric expressions are not the same thing as an offset for a register indirect [addressing mode](#addressing-modes), though the offset value can be expressed as a numeric expression.
 ## Labels
@@ -37,7 +67,7 @@ A label is a string that can be resolved at compile time to a specific numeric v
 #### Address Label
 An address label represents a specific address in the byte sequence being assembled. A label does not generate byte code on its own, but can be used as an instruction argument to specify a specific address value. A label's address value is implied by its relative location among the lines to be assembled.
 
-A label is represented by any alphanumeric character string the immediately precedes a colon `:`. There will be only one label allowed per line. However, a label can be followed by either a directive or an instruction on the same line. For example, this is valid:
+A label is represented by any case-sensitive alphanumeric character string the immediately precedes a colon `:`. There will be only one label allowed per line. However, a label can be followed by either a directive or an instruction on the same line. For example, this is valid:
 ```asm
 a_label: .byte $22        ; directive on same line as label
 ```
@@ -49,7 +79,7 @@ A constant is a special label that has an explicitly assigned numeric value. Con
 constant_var = 10204
 ```
 
-Constants cannot be assign a numeric expression, they must be assigned an explicit numeric value.
+Constants cannot be assign a numeric expression, they must be assigned an explicit numeric value. Constant labels are case-sensitive.
 
 #### Register Labels
 A register label is defined in the [instruction set configuration file](./Instruction-Set-Configuration-File). It is used to represent hardware registers in operands of instructions. Note that address and constant labels cannot use a string that has been declared a register label.
@@ -71,6 +101,7 @@ MNEMONIC [OPERAND1[, OPERAND2[...]]]
 
 * Instruction operands are separated by a comma
 * Instruction operands supported types are configured in the [Instruction Set Configuration File](./Instruction-Set-Configuration-File#instructions).
+* Instruction matching is not case sensitive. 
 
 
 ### Addressing Modes
@@ -109,6 +140,7 @@ The data directives have several forms, each indicating how much data is being d
 |`.byte`| 1 byte | Variable | N/A |
 | `.2byte` | 2 bytes | Variable | Default |
 | `.4byte` | 4 bytes | Variable | Default |
+| `.8byte` | 8 bytes | Variable | Default |
 | `.cstr` | 1 byte | Variable | N/A |
 
 The syntax of usage is simply the directive followed the a data values to be written. More than one value can be provided by a comma separated list of values or labels/constants. The value assembled into the byte code will be masked by the data value size of the directive.
