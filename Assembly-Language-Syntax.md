@@ -30,8 +30,8 @@ Furthermore:
 * Assembly code file extensions are not interpreted by the compiler, but they are used for syntax highlighting if supported by your editor. See [Installing Language Extensions](https://github.com/michaelkamprath/bespokeasm/wiki/Installation-and-Usage#installing-language-extensions) for more information. 
 
 
-## Numeric Values
-Anytime a numeric values is to be expressed, whether it be a immediate value or a memory address, it can be written in decimal, hex, or binary form  as shown here:
+## Numeric Literals
+Anytime a numeric literals is to be expressed, whether it be a immediate value or a memory address, it can be written in decimal, hex, or binary form  as shown here:
 
 | Type | Syntax |
 |:--|--:|
@@ -43,7 +43,7 @@ Anytime a numeric values is to be expressed, whether it be a immediate value or 
 
 ### Numeric Expressions
 
-Numeric expressions that can be resolved at compile time are supported. A numeric expression can be composed of any number of explicit numeric values, address labels, constant labels, or numeric operators. The supported operators are:
+Numeric expressions that can be resolved at compile time are supported. A numeric expression can be composed of any number of explicit numeric literals, address labels, constant labels, or numeric operators. The supported operators are:
 
 | Operator | Description | Comment |
 |:-:|:--|:--|
@@ -93,6 +93,21 @@ Both address labels and constant labels can be defined to be applicable only in 
   * If the line of code precedes the first non-local label in a source file or is in between a `.org` directive and a non-local label, then local labels cannot be defined.
   * A local scope label is only definable and usable between two non-local labels in the same source file, or between a non-local label and then an `.org` directive in the same source file, or between a non-local label and the end of file
 
+## Memory Zones
+A named memory zone is a contiguous address range in the allowable address space of a given ISA that has an alphanumeric string as an identifier. The following additional conditions apply:
+
+* A named memory zone must be completely contained by the allowed memory space of the configured ISA.
+* Multiple named memory zones may overlap with each other
+* When byte code is assembled, multiple byte codes assigned to the same absolute memory address is a fatal error.
+* Named memory zones are a compile time construct, and are intended to only be a means to manage memory ranges and byte code memory locations in assembly code. 
+* Memory zones have a start and end absolute memory address. Byte code assigned to that memory zone with an absolute address outside of the memory zone's range will be an error.
+* A memory zone's name cannot be also used for any label.
+
+### Global Memory Zone
+By default, a memory zone named `GLOBAL` is defined to be the full range of memory addresses allowed by the instruction set configuration file. For example, if the ISA defines a 16-bit address type, then the `GLOBAL` memory zone will be addresses `0x0000` though `0xFFFF`. 
+
+The `GLOBAL` memory zone can be redefined in the ISA configuration to be a subset of what is permitted by the memory address bit size.
+
 ## Instructions
 Instruction are converted into byte code. It is composed of a specific instruction mnemonic and an option list of operands according to this format:
 ```
@@ -121,12 +136,55 @@ BespokeASM supports several addressing mode notations for instruction operands, 
 ## Directives
 Directives tell the assembler to do specific things when creating the byte code. Directives start with a period `.` or a hash `#`. 
 
-### Addressing and Byte Code
-There are a few addressing and byte code generation directives supported:
+### Bytecode Addressing
+#### Memory Zone Scope
+By default, code in any given source file is assembled into the `GLOBAL` memory zone. To set the current memory zone scope to something different, the following directive is used:
+
+```asm
+.memzone <memory zone name>
+```
+
+Note that the `GLOBAL` memory zone name can be used this directive. Subsequent assembly code lines will be compiled into the indicated memory zone scope until the end of the current assembly file or another directive that changes the memory zone scope. Addresses assigned to the byte code will be per the code ordering. 
+
+Non-contiguous uses of a given memory zone scope will be compiled as if the assembly code in each use instance was concatenated together in the order processed by the assembler.
+
+If a source file that is currently using a non-`GLOBAL` memory zone includes another source file, that included source file will be compiled into the `GLOBAL` memory zone scope per normal file processing as described above. When compilation returns to the original source file that included the additional source file, compilation will continue using the same memory zone scope that was active when the `#include` directive was processed. This means that source files must always declare any non-`GLOBAL` emory zone scope they wish to use, and such declarations only persist for the scope of that source file.
+
+#### Relative Origin within a Memory Zone
+A relative origin within a memory zone can be set with the `.org` directive:
+
+```asm
+.org <address offset value> "<memory zone name>"
+```
+
+Where `<address offset value>` is the positive offset from the start of the specific memory zone, and `<memory zone name>` is the optional name of a memory zone. The `<memory zone name>` value is denoted by quotes so as to offset it from the `<address offset value>`, especially if that was set with an expression.
+
+As an example, if a memory zone named "variables" is defined to be the range of `0x2000` through `0x2FFF`, then:
+
+```asm
+.org 0x0100 "variables"
+```
+
+Would be the same as setting the current origin to and absolute value of `0x2100`. 
+
+When using `GLOBAL` as the `<memory zone name>` then `<address offset value>` will be interpreted as an offset form the start of the `GLOBAL` memory zone as it would with any other named memory zone. If the `GLOBAL` memory zone has not be redefined, the net effect is the same as using `.org` with an absolute address. However, if the start address of the `GLOBAL` memory zone has been redefined in the ISA configuration file, then `<address offset value>` will be applied as an offset from the redefined start of `GLOBAL`. 
+
+#### Absolute Origin
+Using the `org` direction without specifying a `<memory zone name>` will cause the `<address offset value>` to be interpreted as an absolute address.
+
+For example:
+
+```asm
+.org $3400
+```
+
+Will set the current address to $3400. This is an absolute address value and not an offset to the `GLOBAL` memory zone.
+
+### Byte Code
+There are a few byte code generation directives supported:
 
 | Directive | Description |
 |:--|:--|
-| `.org X` | Resets the location counter (address) the assembler is using to address `X` |
 | `.fill N, Y` | Fills the next `N` bytes with the byte value `Y` |
 | `.zero N` | Shorthand for `.fill N, 0` |
 | `.zerountil X` | Fills the next bytes up to and including address `X` with the value of `0`. Will emit nothing if address `X` is less than the address location of this directive. |
@@ -201,6 +259,18 @@ The version check is done at the moment the line with the `#require` preprocesso
 #require "test-lang < 1.0.0"
 ```
 This would requires that the configuration file being used for compilation be for the language with the name `test-lang` and be a version between `0.5.0` inclusive and `1.0.0` exclusive. 
+
+### Creating Memory Zones
+A memory zone can be defined with the following directive
+
+```asm
+#create_memzone <memory zone name> <start address> <end address>
+```
+
+Where `<memory zone name>` is an alphanumeric string with no spaces which will serve as the memory zone name, `<start address>` is the absolute address of the start of the memory zone, and `<end address>` is the absolute address of the end of the memory zone. Both `<start address>` and `<end address>` must be defined with integer literals.
+
+Any defined memory zone must be fully contained in the `GLOBAL` memory zone. Defining multiple memory zones with the same name is an error.
+
 # Examples
 ## Ben Eater SAP-1
 The following example using the instruction set for [Ben Eater's SAP-1 Breadboard CPU](https://eater.net/8bit). 

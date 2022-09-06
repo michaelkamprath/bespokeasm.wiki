@@ -50,7 +50,7 @@ The `general` section defines the general configuration of **BespokeASM** and va
 | `registers` | list[string] | _(Optional)_ A list of [register labels](./Assembly-Language-Syntax#register-labels) that will be used in this instruction set. Anything that is declared as a register label cannot be used as a constant or address label, and anything not declared as a register label cannot be used an a register operand. If not present, no register labels are defined. |
 | `min_version` | string | _(Optional)_ The minimum version of **BespokeASM** that this instruction set configuration file will work with.  If provided, **BespokeASM** will also do a counter-minimum version check to make sure this instruction set configuration file has the schema it is expecting. |
 | `identifier` | dictionary | _(Optional)_ Configures name and version information for the assembly language defined by this configuration file. This field is used both by language extension generation and source code language requirements. Contains the following key/value items:<br><ul><li>`name` - The name of the assembly language. Should not contain spaces, but hyphens and underscores are OK.</li><li>`version` - The version of the assembly language. Should be expressed as a semantic version, e.g. "0.1.3".</li><li>`extension` - _(Optional)_ The file extension (not including the period) used to identify source files containing this assembly language. Defaults to `asm`. **BespokeASM** will compile any text, but this extension is used primarily by language extensions to identify specific assembly language versions.</li></ul> |
-|`origin`| integer | _(Optional)_ Defines the starting origin address for byte code generated with this configuration file. The starting origin defaults to an address of `0` if this option is not present. This setting can be overridden in code with the `.org` directive. |
+|`origin`| integer | _(Optional)_ Defines the default starting origin address for byte code generated with this configuration file. This is an offset from the start of the `GLOBAL` memory zone. The starting origin defaults to an address of `0` if this option is not present. |
 
 ## Predefined Values
 Both compiler constants and memory blocks can be defined in the ISA configuration file, and the labels defined with these entities can be used in code compiled with the ISA configuration file. This section is identified with the `predefined` key and contains a dictionary with the following key/values.
@@ -65,10 +65,10 @@ This subsection of `predefined` is identified with the `constants` key, and cont
 |`name`| string | The label string that this constant value will be assigned to. This case sensitive label string then can be used at compile time to reference the assigned integer value. |
 |`value`| integer | The integer value that will be assigned to this constant. |
 
-### Memory Blocks
-Memory blocks can be predefined. These can be used to represent sections in memory that pertain to certain hardware features of the system that the instruction set pertains to, or can be used to reserve sections of memory for common uses, such as buffers.  **BespokeASM**  will generate an error if the addresses of compiled code or data should ever overlap with predefined memory blocks.
+### Data Blocks
+Data blocks can be predefined. These can be used to represent sections in memory that pertain to certain hardware features of the system that the instruction set pertains to, or can be used to reserve sections of memory for common uses, such as buffers. The point of these data blocks is to reserve a bit of memory and label the memory address of the data block.  **BespokeASM**  will generate an error if the addresses of compiled code or data should ever overlap with predefined memory blocks.
 
-This subsection of `predefined` is identified with the `memory` key, and contains a list of dictionaries with the following keys/values:
+This subsection of `predefined` is identified with the `data` key, and contains a list of dictionaries with the following keys/values:
 
 | Option Key | Value Type | Description |
 |:-:|:-:|:--|
@@ -76,6 +76,19 @@ This subsection of `predefined` is identified with the `memory` key, and contain
 |`address`| integer | The start address of the memory block |
 |`size`| integer | The number of bytes associated with this memory block. Should be at least 1. |
 |`value`| integer | _(Optional)_ The byte value this memory block will be filled with when the **BespokeASM** generates a binary image for compiled code. If not present, the default value of `0` is used. |
+
+### Memory Zone
+A predefined memory zone can be defined in the instruction set configuration file. In the `predefined` section, a subsection named `memory_zones` can be defined. That second contains a list of dictionaries with the following keys:
+
+| Option Key | Value Type | Description |
+|:-:|:-:|:--|
+|`name`| string | The name of the memory zone |
+|`start`| integer | The start address of the memory zone. |
+|`end`| integer | The end address of the memory zone. |
+
+The `GLOBAL` memory zone may be defined here by using the `GLOBAL` name. If defined, the `origin` value defined in the `general` settings will be interpreted as an offset from the `GLOBAL` zone's start address. If the `GLOBAL` memory zone is not explicitly defined, then the default `GLOBAL` zone is created.
+
+Memory zones are different from data blocks in that memory zones are where bytecode for code and data gets assembled into while a data block is a preallocated block of bytecode.
 
 ## Operand Sets
 
