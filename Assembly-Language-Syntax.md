@@ -167,7 +167,9 @@ As an example, if a memory zone named "variables" is defined to be the range of 
 
 Would be the same as setting the current origin to and absolute value of `0x2100`. 
 
-When using `GLOBAL` as the `<memory zone name>` then `<address offset value>` will be interpreted as an offset form the start of the `GLOBAL` memory zone as it would with any other named memory zone. If the `GLOBAL` memory zone has not be redefined, the net effect is the same as using `.org` with an absolute address. However, if the start address of the `GLOBAL` memory zone has been redefined in the ISA configuration file, then `<address offset value>` will be applied as an offset from the redefined start of `GLOBAL`. 
+When using `GLOBAL` as the `<memory zone name>` then `<address offset value>` will be interpreted as an offset form the start of the `GLOBAL` memory zone as it would with any other named memory zone. If the `GLOBAL` memory zone has not be redefined, the net effect is the same as using `.org` with an absolute address. However, if the start address of the `GLOBAL` memory zone has been redefined in the ISA configuration file, then `<address offset value>` will be applied as an offset from the redefined start of `GLOBAL`.
+
+The effective absolute address represented in this form of the `.org` directive is validated against the overall valid address range defined by the `GLOBAL` memory zone. If the absolute address is outside this range, then **BespokeASM** will emit an error.
 
 #### Absolute Origin
 Using the `org` direction without specifying a `<memory zone name>` will cause the `<address offset value>` to be interpreted as an absolute address.
@@ -180,7 +182,9 @@ For example:
 
 Will set the current address to $3400. This is an absolute address value and not an offset to the `GLOBAL` memory zone.
 
-### Byte Code
+The address represented in this form of the `.org` directive is validated against the overall valid address range defined by the `GLOBAL` memory zone. If the address is outside this range, then **BespokeASM** will emit an error.
+
+### Bytecode
 There are a few byte code generation directives supported:
 
 | Directive | Description |

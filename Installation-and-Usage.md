@@ -65,3 +65,13 @@ The generated `.sublime-package` file includes a color scheme tuned for the Besp
     "color_scheme": "your-language-name.sublime-color-scheme"
 ```
 Where `your-language-name` is the the language name you configured in the instruction set configuration file used to generate the relevant `.sublime-package` file.
+
+# Contributions
+Contributions are welcome. All contributions should pass the configured linters. A `pre-commit` hook can be configured to lint all code at commit time. The configuration can be found in the `.pre-commit-config.yaml` file in this repository. To install:
+
+```sh
+cd /path/to/bespokeasm/repository
+pipenv sync --dev
+pre-commit install
+```
+
