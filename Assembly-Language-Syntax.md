@@ -282,7 +282,7 @@ The version check is done at the moment the line with the `#require` preprocesso
 ```
 This would requires that the configuration file being used for compilation be for the language with the name `test-lang` and be a version between `0.5.0` inclusive and `1.0.0` exclusive. 
 
-### Creating Memory Zones
+#### Creating Memory Zones
 A memory zone can be defined with the following directive
 
 ```asm
