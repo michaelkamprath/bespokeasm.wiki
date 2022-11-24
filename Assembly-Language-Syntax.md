@@ -122,16 +122,34 @@ MNEMONIC [OPERAND1[, OPERAND2[...]]]
 ### Addressing Modes
 BespokeASM supports several addressing mode notations for instruction operands, though the precise meaning of each is defined by the instruction set configuration file and the hardware that the instruction set will run on.  Explained here is the nominal application of each addressing mode notation.
 
-| Mode | Notation | Description | Hardware Expectations |
-|:-:|:-:|:--|:--|
-| Immediate |`numeric_expression` | A constant value to be used as an operand. The constant value is indicated by a numeric expression. | Values embedded I program byte code should be generally readable. |
-| Indirect | `[numeric_expression]`| A value that resides at a memory address indicated by a constant value. The constant value memory address is indicated by a numeric expression. | Ability to set a memory address register or similar. |
-|Deferred | `[[numeric_expression]]` | The numeric constant value indicated by a numeric expression represents an address at which is the value of another address  where the value of interest resides. Basically, this is a doubly dereferenced memory address. Note the use of double square brackets in the notation. | Ability to follow a doubly dereferenced memory address. |
-| Register | `register_label` | The value in a specified register. The register is indicated by a [register label](#register-labels). | Hardware registers that are generally accessible. |
-| Indirect Register | `[register_label + offset]`| The specified register contains a memory address where the value is. An offset can be provided which should be added to the value in the register get the memory address where the desired value is. The register is indicated by a [register label](#register-labels), and the offset is provided as a numeric expression and follows the register label with a `+` or `-` sign in between it and and the register label. | Hardware registers that can set the memory address used to access memory devices. In order to support offsets, there should be the ability to produce a memory address by adding a value to the register value without necessarily changing the register value. |
-| Indirect Indexed Register | `[register_label + offset_operand]` | Similar to **Indirect Register**, except that the offset can be set by any other addressing mode operand. When the configure offset operant is a numeric type, this behaves the same as **Indirect Register** except that the offset can only be `+` to the register, and there are no bounds checking on the value. The true value of this addressing mode is when the offset operand is configured to be **Register**, **Indirect Register** or **Indirect** value. | Similar hardware needs as **Indirect Register**, with the general ability to set the offset value from any configured offset operand source. |
-| Relative Address | `numeric_expression` or `{numeric_expression}` | Generates a relative address offset which is the difference between the expression value of this operand and the address value of current instruction, where this the current instruction's address value can be either be the program counter value before the instruction begins, or the program counter value after all machine code for the instruction has been loaded. Useful for relative jumps or data moves. Notation can be configured. | Should be able to do offsets against the program counter value. |
+| Mode | Notation | Description | Decorator Placement | Hardware Expectations |
+|:-:|:-:|:--|:-:|:--|
+| Immediate |`numeric_expression` | A constant value to be used as an operand. The constant value is indicated by a numeric expression. | - | Values embedded I program byte code should be generally readable. |
+| Indirect | `[numeric_expression]`| A value that resides at a memory address indicated by a constant value. The constant value memory address is indicated by a numeric expression. | - | Ability to set a memory address register or similar. |
+|Deferred | `[[numeric_expression]]` | The numeric constant value indicated by a numeric expression represents an address at which is the value of another address  where the value of interest resides. Basically, this is a doubly dereferenced memory address. Note the use of double square brackets in the notation. | - | Ability to follow a doubly dereferenced memory address. |
+| Register | `register_label` | The value in a specified register. The register is indicated by a [register label](#register-labels). | Adjacent to register label.</br>_e.g.:_ `a++` | Hardware registers that are generally accessible. |
+| Indirect Register | `[register_label + offset]`| The specified register contains a memory address where the value is. An offset can be provided which should be added to the value in the register get the memory address where the desired value is. The register is indicated by a [register label](#register-labels), and the offset is provided as a numeric expression and follows the register label with a `+` or `-` sign in between it and and the register label. | Adjacent to square brackets.</br>_e.g.:_ `[sc+5]++` | Hardware registers that can set the memory address used to access memory devices. In order to support offsets, there should be the ability to produce a memory address by adding a value to the register value without necessarily changing the register value. |
+| Indirect Indexed Register | `[register_label + offset_operand]` | Similar to **Indirect Register**, except that the offset can be set by any other addressing mode operand. When the configure offset operant is a numeric type, this behaves the same as **Indirect Register** except that the offset can only be `+` to the register, and there are no bounds checking on the value. The true value of this addressing mode is when the offset operand is configured to be **Register**, **Indirect Register** or **Indirect** value. | Adjacent to square brackets.</br>_e.g.:_ `[sc+i]++` | Similar hardware needs as **Indirect Register**, with the general ability to set the offset value from any configured offset operand source. |
+| Relative Address | `numeric_expression` or `{numeric_expression}` | Generates a relative address offset which is the difference between the expression value of this operand and the address value of current instruction, where this the current instruction's address value can be either be the program counter value before the instruction begins, or the program counter value after all machine code for the instruction has been loaded. Useful for relative jumps or data moves. Notation can be configured. |- | Should be able to do offsets against the program counter value. |
 
+#### Decorators
+Addressing mode notation that supports decorators are indicted in the table above. A decorator can be used to modify an operand or even the instruction's action on the operand. The precise meaning depends on how the instruction set is configured. A prefix decorator typically indicates that the modification should occur before the instruction is executed, while a postfix decorator indicate the modification occurs after the instruction occurs. **BespokeASM** will recognize an operand with a decorator as a whole different operand than if the decorator wasn't present. 
+
+For example, consider the following two instructions:
+```asm
+mov [a],b
+mov [a]+,b
+```
+A instruction set could be configured such that the first instruction means to move the value in register `b` into memory at the address indicated by register `a` (Indirect Register addressing mode), while the second instruction with the decorate could mean to move the value in register `b` into memory at the address indicated by register `a` and then increment the value in register `a` after the value copy has occurred. 
+
+Here are the decorators that **BespokeASM** supports. There specific mean is configured in the instruction set configuration.
+
+| Decorator | Typical Meaning | Prefix | Postfix |
+|:--|:--|:-:|:-:|
+|`+`| Increment a value | &#9745; |  &#9745; |
+|`-`| Decrement a value | &#9745; |  &#9745; |
+|`++`| Increment a value | &#9745; |  &#9745; |
+|`--`| Decrement a value | &#9745; |  &#9745; |
 
 ## Directives
 Directives tell the assembler to do specific things when creating the byte code. Directives start with a period `.` or a hash `#`. 
