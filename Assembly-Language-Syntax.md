@@ -38,6 +38,7 @@ Anytime a numeric literals is to be expressed, whether it be a immediate value o
 | Decimal | `124` |
 | Hex | `$7C` |
 | Hex | `0x7C` |
+| Hex | `7CH` |
 | Binary | `b01111100` |
 | Binary | `%01111100` |
 
