@@ -73,13 +73,14 @@ a_label: .byte $22        ; directive on same line as label
 ```
 
 #### Constant Label
-A constant is a special label that has an explicitly assigned numeric value. Constants can be placed anywhere in the assembly code, as its value is only set by the assigned value. Assignment uses the following syntax based on the `=` sign:
+A constant is a special label that has an explicitly assigned numeric value. Constants can be placed anywhere in the assembly code, as its value is only set by the assigned value. Assignment uses the following syntax based on the `=` sign or the `EQU` token:
 
 ```asm
 constant_var = 10204
+constant_var EQU 10204
 ```
 
-Constants cannot be assign a numeric expression, they must be assigned an explicit numeric value. Constant labels are case-sensitive.
+Constants cannot be assign a numeric expression, they must be assigned an explicit numeric literal. Constant labels are case-sensitive.
 
 #### Register Labels
 A register label is defined in the [instruction set configuration file](./Instruction-Set-Configuration-File). It is used to represent hardware registers in operands of instructions. Note that address and constant labels cannot use a string that has been declared a register label.
@@ -150,6 +151,8 @@ Here are the decorators that **BespokeASM** supports. There specific mean is con
 |`-`| Decrement a value | &#9745; |  &#9745; |
 |`++`| Increment a value | &#9745; |  &#9745; |
 |`--`| Decrement a value | &#9745; |  &#9745; |
+|`!`| customized | &#9745; |  &#9745; |
+|`@`| customized | &#9745; |  &#9745; |
 
 ## Directives
 Directives tell the assembler to do specific things when creating the byte code. Directives start with a period `.` or a hash `#`. 
