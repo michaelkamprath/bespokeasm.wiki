@@ -31,7 +31,7 @@ Furthermore:
 
 
 ## Numeric Literals
-Anytime a numeric literals is to be expressed, whether it be a immediate value or a memory address, it can be written in decimal, hex, or binary form  as shown here:
+Anytime a numeric literals is to be expressed, whether it be a immediate value or a memory address, it can be written in decimal, hex, binary form, or single character ordinal values as shown here:
 
 | Type | Syntax |
 |:--|--:|
@@ -41,6 +41,7 @@ Anytime a numeric literals is to be expressed, whether it be a immediate value o
 | Hex | `7CH` |
 | Binary | `b01111100` |
 | Binary | `%01111100` |
+| Character Ordinal | `'\|'` |
 
 ### Numeric Expressions
 
@@ -61,6 +62,10 @@ Numeric expressions that can be resolved at compile time are supported. A numeri
 | `(..)` | Expression grouping | Parenthesis must be paired. |
 
 Note that numeric expressions are not the same thing as an offset for a register indirect [addressing mode](#addressing-modes), though the offset value can be expressed as a numeric expression.
+
+### Single Character Ordinals
+The ASCII value of a single character may be used as an integer anywhere a numeric expression can otherwise be used. To indicate a character ordinal value, the single character should be bounded by single quotes `'`. This will not work for multiple characters, nor can the single character be bounded by double quotes `"`.
+
 ## Labels
 A label is a string that can be resolved at compile time to a specific numeric value. Labels can be composed of  alphanumeric characters and the underscore `_`, and cannot start with a number. All labels must be distinct. A label cannot have an equivalent name as any directive, and non-register labels cannot have the same name as a register label.
 
