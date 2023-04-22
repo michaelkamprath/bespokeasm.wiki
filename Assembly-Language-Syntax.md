@@ -303,6 +303,46 @@ Where `<memory zone name>` is an alphanumeric string with no spaces which will s
 
 Any defined memory zone must be fully contained in the `GLOBAL` memory zone. Defining multiple memory zones with the same name is an error.
 
+#### Macros
+C-like preprocessor macros can be defined with the `#define` directive. The syntax is:
+```asm
+#define <symbol> <value>
+```
+Where `<symbol>` is the symbol for the macro that can be used elsewhere in the code, and `<value>` is the replacement value for wherever that symbol is used. The `<value>` can be left empty, which is equivalent to assigning an empty string to be the replacement value for the `<symbol>`. If the replacement value is intend to be interpreted as a string, it should be quoted with either single or double quotes.
+
+Later, when a defined `<symbol>` is used in code, **BespokeASM** will immediately replace the `<symbol>`'s text with the defined `<value>` for that `<symbol>`. If the `<symbol>` is not defined when that line of code is read, then no replacement occurs. Symbol replacement is done recursively, so if one preprocessor macro symbol's replacement value is a string that contains another preprocessor mark symbol, that second preprocessor macro symbol is then replaced. This continues until nor symbol replacement occurs. An error will be generated if a symbol replacement loop is detected (e.g., symbol A is replaced by symbol B, which itself is replaced by symbol A). 
+
+Note that parametric preprocessor macro symbols (e.g., `FOO(x)`) are not allowed. While this feature can be used to create simple code macros in code, complex and even parametric macros should be created with [Instructions Macros feature](https://github.com/michaelkamprath/bespokeasm/wiki/Instruction-Set-Configuration-File#instruction-macros). Similarly, these preprocessor macros can be used to define constants in code, but the [constant label feature](#constant-label) is a better way to do that. The primary use case for preprocessor macros is to define symbols that can be used in [compilation control](#compilation-control). 
+
+#### Compilation Control
+Control over which lines of assembly get compiled can be done with the C-like `#if`, `#elif`, `#else`, `#ifdef`, `#ifndef`, and `#endif` preprocessor directives. Individual lines of assembly are braced by compilation controls preprocessor directives, which control whether those lines of assembly will be compiled or not. Each can be used as follows:
+
+* `#if <symbol-expression> <comparison> <symbol-expression>` - Initiates a compilation control block by performing a comparison between two symbol expressions.
+* `#if <symbol-expression>` - Initiates a compilation control block by comparing a symbol expression to the implied comparison of `!= 0`
+* `#elif <symbol-expression> <comparison> <symbol-expression>` - Optional. Must follow and `#if` or `#elif` compilation control directive in sequence. Creates a subordinate condition block by performing a comparison between two symbol expressions.
+* `#elif <symbol-expression>` - Optional. Must follow and `#if` or `#elif` compilation control directive in sequence. Creates a subordinate condition block by comparing a symbol expression to the implied comparison of `!= 0`.
+* `#ifdef <symbol>` - Initiate a compilation control block by determining if a preprocessor macro symbol is defined
+* `#ifndef <symbol>` - Initiate a compilation control block by determining if a preprocessor macro symbol is not defined
+* `#else` - Option. Creates a subordinate condition block that evaluates true only if all previous subordinate condition blocks in the overall compilation control block are false. Must follow a `#if`, `#elif`, `#else`, `#ifdef`, or `#ifndef`.
+* `#endif` - Terminates a compilation control block. Must come at the a compilation control block.
+
+A `<symbol-expression>` is an [expression](#numeric-expressions) that uses preprocessor macros, numeric values, and mathematical operators, but not code labels (address labels, constants, etc). Symbol expressions used in compilation control processor directives must resolve to numeric or strings values.
+
+As an example, consider the following lines of code:
+```asm
+#define SYMBOL1 "test-string"
+#define SYMBOL2 57
+
+#if SYMBOL1 == "my string"
+    mov a,1
+#elif SYMBOL2 > 50
+    mov a,2
+#else
+    mov a,3
+#endif
+```
+In this example, only the `mov a,2` line will get compiled.
+
 # Examples
 ## Ben Eater SAP-1
 The following example using the instruction set for [Ben Eater's SAP-1 Breadboard CPU](https://eater.net/8bit). 

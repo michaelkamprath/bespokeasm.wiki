@@ -79,7 +79,7 @@ This subsection of `predefined` is identified with the `data` key, and contains 
 |`value`| integer | _(Optional)_ The byte value this data block will be filled with when the **BespokeASM** generates a binary image for compiled code. If not present, the default value of `0` is used. |
 
 ### Memory Zone
-A predefined memory zone can be defined in the instruction set configuration file. In the `predefined` section, a subsection named `memory_zones` can be defined. That second contains a list of dictionaries with the following keys:
+A predefined memory zone can be defined in the instruction set configuration file. In the `predefined` section, a subsection named `memory_zones` can be defined. That section contains a list of dictionaries with the following keys:
 
 | Option Key | Value Type | Description |
 |:-:|:-:|:--|
@@ -90,6 +90,14 @@ A predefined memory zone can be defined in the instruction set configuration fil
 The `GLOBAL` memory zone may be defined here by using the `GLOBAL` name. If defined, the `origin` value defined in the `general` settings will be interpreted as an offset from the `GLOBAL` zone's start address. If the `GLOBAL` memory zone is not explicitly defined, then the default `GLOBAL` zone is created.
 
 Memory zones are different from data blocks in that memory zones are where bytecode for code and data gets assembled into while a data block is a preallocated block of bytecode.
+
+### Preprocessor Macro Symbols
+Preprocessor macro symbols can be predefined in the instruction set configuration file. In the `predefined` section, a subsection named `symbols` can be defined. That section contains a list of dictionaries with the following keys:
+
+| Option Key | Value Type | Description |
+|:-:|:-:|:--|
+|`name`| string | The name of the preprocessor macro symbol |
+|`value`| string | _Optional_ The string replacement value of the preprocessor macro. If not is provided, the empty string is assumed. |
 
 ## Operand Sets
 
