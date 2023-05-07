@@ -228,15 +228,16 @@ The data directives have several forms, each indicating how much data is being d
 
 | Directive | Data Value Size | Data Length | Endian |
 |:--|:-:|:--|:--|
-|`.byte`| 1 byte | Variable | N/A |
+| `.byte` | 1 byte | Variable | N/A |
 | `.2byte` | 2 bytes | Variable | Default |
 | `.4byte` | 4 bytes | Variable | Default |
 | `.8byte` | 8 bytes | Variable | Default |
 | `.cstr` | 1 byte | Variable | N/A |
+| `.asciiz` | 1 byte | Variable | N/A |
 
 The syntax of usage is simply the directive followed the a data values to be written. More than one value can be provided by a comma separated list of values or labels/constants. The value assembled into the byte code will be masked by the data value size of the directive.
 
-The `.byte` or `.cstr` directive can be used to define character strings delineated by a `"` or `'`. Quotes and apostrophes within the quoted string should be escaped. The data values generated will be the ASCII values for each character in the string. Python-style character escapes (e.g., `\t`, `\n`, `\x21`) can be used. The `.cstr` directive can be used only with strings and will appends a configurable byte value to the end of the string. This terminating byte value defaults to zero (`0`), but [can be configured to be a different value](https://github.com/michaelkamprath/bespokeasm/wiki/Instruction-Set-Configuration-File#general).
+The `.byte`, `.cstr`, and `.asciiz` directives can be used to define character strings delineated by a `"` or `'`. Quotes and apostrophes within the quoted string should be escaped. The data values generated will be the ASCII values for each character in the string. Python-style character escapes (e.g., `\t`, `\n`, `\x21`) can be used. The `.cstr` and `.asciiz` directives can be used only with strings and will appends a configurable byte value to the end of the string. This terminating byte value defaults to zero (`0`), but [can be configured to be a different value](https://github.com/michaelkamprath/bespokeasm/wiki/Instruction-Set-Configuration-File#general).
 
 For multi-byte types (`.2byte`, `.4byte`, etc), the endian representation of each individual value uses the configured default endianness specified in the instruction set configuration file. 
 
