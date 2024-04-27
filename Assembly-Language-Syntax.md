@@ -121,6 +121,7 @@ Instruction are converted into byte code. It is composed of a specific instructi
 MNEMONIC [OPERAND1[, OPERAND2[...]]]
 ```
 
+* Instructions mnemonics may compose of any alphabetic character or the following special characters: `.`. The first character of an mnemonic must be a alphabetic character.
 * Instruction operands are separated by a comma
 * Instruction operands supported types are configured in the [Instruction Set Configuration File](./Instruction-Set-Configuration-File#instructions).
 * Instruction matching is not case sensitive. 
@@ -212,6 +213,15 @@ Will set the current address to $3400. This is an absolute address value and not
 
 The address represented in this form of the `.org` directive is validated against the overall valid address range defined by the `GLOBAL` memory zone. If the address is outside this range, then **BespokeASM** will emit an error.
 
+#### Page Align
+The address used for the next emitted byte code can be set to the next arbitrarily-defined page boundary, which would be an address value that is a multiple of a given number. This is done using the `.align` directive with this format:
+
+```asm
+.align <page size>
+```
+
+Where `<page size>` is an optional expression indicating the size of the page the next byte code address should align to. If the `<page size>` expression is not provided, then the page size define in the instruction set configuration will be used.
+
 ### Bytecode
 There are a few byte code generation directives supported:
 
@@ -263,6 +273,9 @@ int16_value:
 int32_value:
 	.4byte $deadbeef
 ```
+
+#### Embedded Strings
+If the features is enabled for the instruction set, a quoted string using double quotes `"` may be placed anywhere in the assembly code and byte code will be generated based on the UTF8 values of the string's characters follow with the string termination character configured for the ISA.  This effectively allows the creation of a `.cstr` without the `.cstr` directive. Note that single quotes `'` cannot be used for creating embedded strings.
 
 ### Preprocessor
 #### Include Other Files
@@ -343,6 +356,11 @@ As an example, consider the following lines of code:
 #endif
 ```
 In this example, only the `mov a,2` line will get compiled.
+
+#### Bytecode Emission Control
+The `#mute` and `#unmute` preprocessor directives can be used to control whether the byte code derived from code is included in certain outputs, notably the binary image and pretty printing with theIntel Hex or MinHex formats. This is useful when you have code that defines symbols to be used else where but the byte code resulting from the definition of those symbols should not be part of the final byte code results.
+
+To suppress the emission of byte code from the subsequent code lines in a file, use the `#mute` preprocessor directive. To restore the emission of byte code from subsequent code lines, use the `#unmute` or `#emit` preprocessor directives. The mute and unmute actions stack within the scope of a code file. That is, if for example two `#mute` preprocessor directives have ben included in code, two subsequent `#unmute` or `#emit` preprocessor director are needed to restore byte code emission. The `#mute` directive has no impact on byte code resulting from code loaded subsequently from an `#include` directive. [Conditional compilation](#compilation-control) will control whether a `#mute` or `#unmute` preprocessor directive is applied.
 
 # Examples
 ## Ben Eater SAP-1
