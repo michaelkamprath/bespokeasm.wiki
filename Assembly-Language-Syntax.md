@@ -50,13 +50,15 @@ Numeric expressions that can be resolved at compile time are supported. A numeri
 | Operator | Description | Comment |
 |:-:|:--|:--|
 | `+` | Addition | |
-| `-` | Subtraction | |
+| `-` | Subtraction | If there is no value to the left of the operator, then the value to the right of the operator is negated. |
 | `*` | Multiply | |
 | `/` | Divide | |
 | `%` | Modulo | So as to not be confused with a binary number, modulo operator `%` should be bounded by whitespace when used |
 | `&` | Bit-wise AND | |
 | `\|` | Bit-wise OR | |
 | `^` | Bit-wise XOR | |
+| `>>` | Right shift | Shifts the bits of the value left of the operator right the number of times given by the value right of the operator. |
+| `<<` | Left shift | Shifts the bits of the value left of the operator left the number of times given by the value right of the operator. |
 | `BYTEx(..)` | Byte value | Returns the value of the `x`-th byte of the expression contained in parenthesis. The `x` can only be a single digit, so `BYTE0(..)` through `BYTE9(..)` are allowed. Uses 0-based indexing where 0 is least significant byte regardless of endian setting. |
 | `LSB(..)` | LSB | Equivalent to `BYTE0(..)` |
 | `(..)` | Expression grouping | Parenthesis must be paired. |
@@ -275,7 +277,7 @@ int32_value:
 ```
 
 #### Embedded Strings
-If the features is enabled for the instruction set, a quoted string using double quotes `"` may be placed anywhere in the assembly code and byte code will be generated based on the UTF8 values of the string's characters follow with the string termination character configured for the ISA.  This effectively allows the creation of a `.cstr` without the `.cstr` directive. Note that single quotes `'` cannot be used for creating embedded strings.
+If the features [is enabled for the instruction set](https://github.com/michaelkamprath/bespokeasm/wiki/Instruction-Set-Configuration-File#general), a quoted string using double quotes `"` may be placed anywhere in the assembly code and byte code will be generated based on the UTF8 values of the string's characters follow with the string termination character configured for the ISA.  This effectively allows the creation of a `.cstr` without the `.cstr` directive. Note that single quotes `'` cannot be used for creating embedded strings.
 
 ### Preprocessor
 #### Include Other Files
