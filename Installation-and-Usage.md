@@ -3,11 +3,22 @@
 
 # Installation
 
-To install, clone this repository and install using `pip`. Preferably, you have a `python` virtual environment set up when you do this.
+To install, clone this repository and install using `pip`. 
 
-```
+```sh
 git clone git@github.com:michaelkamprath/bespokeasm.git
 pip install ./bespokeasm/
+```
+
+Preferably, you use a `python` virtual environment to install **BespokeASM** into. For example:
+
+```sh
+git clone git@github.com:michaelkamprath/bespokeasm.git
+cd bespokeasm
+python3 -m venv .venv/bespokeasm
+source .venv/bespokeasm/bin/activate
+pip install .
+bespokeasm —version
 ```
 
 # Usage

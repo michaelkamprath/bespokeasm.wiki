@@ -179,7 +179,7 @@ Note that the `GLOBAL` memory zone name can be used this directive. Subsequent a
 
 Non-contiguous uses of a given memory zone scope will be compiled as if the assembly code in each use instance was concatenated together in the order processed by the assembler.
 
-If a source file that is currently using a non-`GLOBAL` memory zone includes another source file, that included source file will be compiled into the `GLOBAL` memory zone scope per normal file processing as described above. When compilation returns to the original source file that included the additional source file, compilation will continue using the same memory zone scope that was active when the `#include` directive was processed. This means that source files must always declare any non-`GLOBAL` emory zone scope they wish to use, and such declarations only persist for the scope of that source file.
+If a source file that is currently using a non-`GLOBAL` memory zone includes another source file, that included source file will be compiled into the `GLOBAL` memory zone scope per normal file processing as described above. When compilation returns to the original source file that included the additional source file, compilation will continue using the same memory zone scope that was active when the `#include` directive was processed. This means that source files must always declare any non-`GLOBAL` memory zone scope they wish to use, and such declarations only persist for the scope of that source file.
 
 #### Relative Origin within a Memory Zone
 A relative origin within a memory zone can be set with the `.org` directive:
@@ -363,6 +363,7 @@ In this example, only the `mov a,2` line will get compiled.
 The `#mute` and `#unmute` preprocessor directives can be used to control whether the byte code derived from code is included in certain outputs, notably the binary image and pretty printing with theIntel Hex or MinHex formats. This is useful when you have code that defines symbols to be used else where but the byte code resulting from the definition of those symbols should not be part of the final byte code results.
 
 To suppress the emission of byte code from the subsequent code lines in a file, use the `#mute` preprocessor directive. To restore the emission of byte code from subsequent code lines, use the `#unmute` or `#emit` preprocessor directives. The mute and unmute actions stack within the scope of a code file. That is, if for example two `#mute` preprocessor directives have ben included in code, two subsequent `#unmute` or `#emit` preprocessor director are needed to restore byte code emission. The `#mute` directive has no impact on byte code resulting from code loaded subsequently from an `#include` directive. [Conditional compilation](#compilation-control) will control whether a `#mute` or `#unmute` preprocessor directive is applied.
+
 
 # Examples
 ## Ben Eater SAP-1
