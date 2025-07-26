@@ -1,5 +1,5 @@
 # General Assembler Syntax
-The generally used syntax of a line of assembly code is one of the following forms:
+The general syntax for a line of assembly code is one of the following forms:
 
 ```asm
 {label:} instruction {operands} {; comment}
@@ -15,23 +15,23 @@ directive {; comment}
 ; {comment}
 ```
 
-Where items in curly-braces `{..}` are optional.
+Items in curly braces `{..}` are optional.
 
-Furthermore:
+Additional notes:
 
-* Comments are prefixed with the semicolon `;`. Any characters after and including the first semicolon `;` on any given line are consider to be comments
-* Each line may contain multiple instructions, labels, or directives with the following limitations:
+* Comments are prefixed with a semicolon `;`. Any characters after and including the first semicolon on a line are considered comments.
+* Each line may contain multiple instructions, labels, or directives, with these limitations:
     * Only one line comment is recognized per line.
     * Instructions can only be followed by other instructions or a line comment.
-    * Preprocessor directives cannot share the line with any instruction, label or other directive.
-    * _While there might be some specific scenarios in which multiple sequential instructions on one line brings clarity and conciseness to the assembly code, having more than one instruction per line is generally discouraged because the assembly code will become difficult to debug and error messages can be confusing._
-* Whitespace is generally ignored except for the minimal amount required to separate parts in a line of code. Indentation can be used for code readability reasons with no impact on assembled code.
+    * Preprocessor directives cannot share a line with any instruction, label, or other directive.
+    * _While there may be scenarios where multiple instructions per line are useful, this is generally discouraged as it can make code harder to debug and error messages more confusing._
+* Whitespace is generally ignored except where needed to separate parts of a line. Indentation can be used for readability with no impact on assembled code.
 * There is no explicit limit on line length.
-* Assembly code file extensions are not interpreted by the compiler, but they are used for syntax highlighting if supported by your editor. See [Installing Language Extensions](https://github.com/michaelkamprath/bespokeasm/wiki/Installation-and-Usage#installing-language-extensions) for more information. 
+* File extensions are not interpreted by the compiler, but are used for syntax highlighting if supported by your editor. See [Installing Language Extensions](https://github.com/michaelkamprath/bespokeasm/wiki/Installation-and-Usage#installing-language-extensions) for more information.
 
 
 ## Numeric Literals
-Anytime a numeric literals is to be expressed, whether it be a immediate value or a memory address, it can be written in decimal, hex, binary form, or single character ordinal values as shown here:
+Numeric literals, whether immediate values or memory addresses, can be written in decimal, hexadecimal, binary, or as single character ordinal values:
 
 | Type | Syntax |
 |:--|--:|
@@ -45,7 +45,7 @@ Anytime a numeric literals is to be expressed, whether it be a immediate value o
 
 ### Numeric Expressions
 
-Numeric expressions that can be resolved at compile time are supported. A numeric expression can be composed of any number of explicit numeric literals, address labels, constant labels, or numeric operators. The supported operators are:
+Numeric expressions that can be resolved at compile time are supported. A numeric expression can include numeric literals, address labels, constant labels, or numeric operators. Supported operators:
 
 | Operator | Description | Comment |
 |:-:|:--|:--|
@@ -53,7 +53,7 @@ Numeric expressions that can be resolved at compile time are supported. A numeri
 | `-` | Subtraction | If there is no value to the left of the operator, then the value to the right of the operator is negated. |
 | `*` | Multiply | |
 | `/` | Divide | |
-| `%` | Modulo | So as to not be confused with a binary number, modulo operator `%` should be bounded by whitespace when used |
+| `%` | Modulo | Should be surrounded by whitespace to avoid confusion with binary numbers. |
 | `&` | Bit-wise AND | |
 | `\|` | Bit-wise OR | |
 | `^` | Bit-wise XOR | |
@@ -61,54 +61,53 @@ Numeric expressions that can be resolved at compile time are supported. A numeri
 | `<<` | Left shift | Shifts the bits of the value left of the operator left the number of times given by the value right of the operator. |
 | `BYTEx(..)` | Byte value | Returns the value of the `x`-th byte of the expression contained in parenthesis. The `x` can only be a single digit, so `BYTE0(..)` through `BYTE9(..)` are allowed. Uses 0-based indexing where 0 is least significant byte regardless of endian setting. |
 | `LSB(..)` | LSB | Equivalent to `BYTE0(..)` |
-| `(..)` | Expression grouping | Parenthesis must be paired. |
+| `(..)` | Grouping | Parentheses must be paired. |
 
 Note that numeric expressions are not the same thing as an offset for a register indirect [addressing mode](#addressing-modes), though the offset value can be expressed as a numeric expression.
 
 ### Single Character Ordinals
-The ASCII value of a single character may be used as an integer anywhere a numeric expression can otherwise be used. To indicate a character ordinal value, the single character should be bounded by single quotes `'`. This will not work for multiple characters, nor can the single character be bounded by double quotes `"`.
+The ASCII value of a single character may be used as an integer anywhere a numeric expression is allowed. Indicate a character ordinal by bounding the character with single quotes `'`. This does not work for multiple characters, nor with double quotes `"`.
 
 ## Labels
-A label is a string that can be resolved at compile time to a specific numeric value. Labels can be composed of  alphanumeric characters and the underscore `_`, and cannot start with a number. All labels must be distinct. A label cannot have an equivalent name as any directive, and non-register labels cannot have the same name as a register label.
+A label is a string resolved at compile time to a specific numeric value. Labels can use alphanumeric characters and underscores `_`, but cannot start with a number. All labels must be unique. A label cannot have the same name as any directive, and non-register labels cannot share a name with a register label.
 
 ### Label Types
 #### Address Label
-An address label represents a specific address in the byte sequence being assembled. A label does not generate byte code on its own, but can be used as an instruction argument to specify a specific address value. A label's address value is implied by its relative location among the lines to be assembled.
+An address label represents a specific address in the byte sequence being assembled. It does not generate byte code on its own, but can be used as an instruction argument. The address is implied by its position in the code.
 
-A label is represented by any case-sensitive alphanumeric character string the immediately precedes a colon `:`. There will be only one label allowed per line. However, a label can be followed by either a directive or an instruction on the same line. For example, this is valid:
+A label is any case-sensitive alphanumeric string immediately preceding a colon `:`. Only one label is allowed per line, but a label can be followed by a directive or instruction on the same line. For example:
 ```asm
 a_label: .byte $22        ; directive on same line as label
 ```
 
 #### Constant Label
-A constant is a special label that has an explicitly assigned numeric value. Constants can be placed anywhere in the assembly code, as its value is only set by the assigned value. Assignment uses the following syntax based on the `=` sign or the `EQU` token:
+A constant is a special label with an explicitly assigned numeric value. Constants can be placed anywhere in the code. Assignment uses `=` or `EQU`:
 
 ```asm
 constant_var = 10204
 constant_var EQU 10204
 ```
 
-Constants cannot be assign a numeric expression, they must be assigned an explicit numeric literal. Constant labels are case-sensitive.
+Constants must be assigned explicit numeric literals (not expressions). Constant labels are case-sensitive.
 
 #### Register Labels
-A register label is defined in the [instruction set configuration file](./Instruction-Set-Configuration-File). It is used to represent hardware registers in operands of instructions. Note that address and constant labels cannot use a string that has been declared a register label.
+A register label is defined in the [instruction set configuration file](./Instruction-Set-Configuration-File). It represents hardware registers in instruction operands. Address and constant labels cannot use a string declared as a register label.
 
 ### Label Scope
 Both address labels and constant labels can be defined to be applicable only in a given scope. A scope defines to what extent a label is visible and usable by other lines of code. The allowed scopes are:
 
-* **Global** - The label is visible and usable by all lines of code.
-* **File** - The label is visible and usable by only those lines of code sourcing form the same file as the label is defined in. A label is made to be in the file scope when its name is prefixed by a `_` character. 
-* **Local** - The label is visible and usable by only those lines in between the the same two non-Local labels within the same source file that the local label is defined in between. A label is made to be in the local scope when its name is prefixed with a `.` character. 
-  * If the line of code precedes the first non-local label in a source file or is in between a `.org` directive and a non-local label, then local labels cannot be defined.
-  * A local scope label is only definable and usable between two non-local labels in the same source file, or between a non-local label and then an `.org` directive in the same source file, or between a non-local label and the end of file
+* **Global** - Visible everywhere. These labels are not prefixed with a `.` or `_`.
+* **File** - Visible only in the same file. Use a leading `_` to indicate file scope.
+* **Local** - Visible only between two non-local labels in the same file, or between a non-local label and an `.org` directive, or between a non-local label and the end of file. Use a leading `.` to indicate local scope.
+  * Local labels cannot be defined before the first non-local label or between a `.org` and a non-local label.
 
 ## Memory Zones
-A named memory zone is a contiguous address range in the allowable address space of a given ISA that has an alphanumeric string as an identifier. The following additional conditions apply:
+A named memory zone is a contiguous address range in the ISA's address space, identified by an alphanumeric string. Additional conditions:
 
 * A named memory zone must be completely contained by the allowed memory space of the configured ISA.
 * Multiple named memory zones may overlap with each other
 * When byte code is assembled, multiple byte codes assigned to the same absolute memory address is a fatal error.
-* Named memory zones are a compile time construct, and are intended to only be a means to manage memory ranges and byte code memory locations in assembly code. 
+* Named memory zones are a compile time construct, and are intended to only be a means to manage memory ranges and byte code memory locations in assembly code.
 * Memory zones have a start and end absolute memory address. Byte code assigned to that memory zone with an absolute address outside of the memory zone's range will be an error.
 * A memory zone's name cannot be also used for any label.
 
@@ -126,7 +125,7 @@ MNEMONIC [OPERAND1[, OPERAND2[...]]]
 * Instructions mnemonics may compose of any alphabetic character or the following special characters: `.`. The first character of an mnemonic must be a alphabetic character.
 * Instruction operands are separated by a comma
 * Instruction operands supported types are configured in the [Instruction Set Configuration File](./Instruction-Set-Configuration-File#instructions).
-* Instruction matching is not case sensitive. 
+* Instruction matching is not case sensitive.
 
 
 ### Addressing Modes
@@ -157,12 +156,12 @@ Here are the decorators that **BespokeASM** supports. There specific mean is con
 
 | Decorator | Typical Meaning | Prefix | Postfix |
 |:--|:--|:-:|:-:|
-|`+`| Increment a value | &#9745; |  &#9745; |
-|`-`| Decrement a value | &#9745; |  &#9745; |
-|`++`| Increment a value | &#9745; |  &#9745; |
-|`--`| Decrement a value | &#9745; |  &#9745; |
-|`!`| customized | &#9745; |  &#9745; |
-|`@`| customized | &#9745; |  &#9745; |
+|`+`| Increment | ✓ |  ✓ |
+|`-`| Decrement | ✓ |  ✓ |
+|`++`| Increment | ✓ |  ✓ |
+|`--`| Decrement | ✓ |  ✓ |
+|`!`| Custom | ✓ |  ✓ |
+|`@`| Custom | ✓ |  ✓ |
 
 ## Directives
 Directives tell the assembler to do specific things when creating the byte code. Directives start with a period `.` or a hash `#`. 
@@ -229,16 +228,16 @@ There are a few byte code generation directives supported:
 
 | Directive | Description |
 |:--|:--|
-| `.fill N, Y` | Fills the next `N` bytes with the byte value `Y` |
+| `.fill N, Y` | Fills the next `N` words with the byte value `Y` |
 | `.zero N` | Shorthand for `.fill N, 0` |
-| `.zerountil X` | Fills the next bytes up to and including address `X` with the value of `0`. Will emit nothing if address `X` is less than the address location of this directive. |
+| `.zerountil X` | Fills the next words up to and including address `X` with the value of `0`. Will emit nothing if address `X` is less than the address location of this directive. |
 
 ### Data
 A data directive allows for explicitly set byte code. Like an instruction, its relative position in the assembly code defines its memory address, but unlike the instruction the byte code edited is directly defined in the assembly code. When paired with a label, a data directive can be used to define variables and other memory blocks.
 
 The data directives have several forms, each indicating how much data is being defined:
 
-| Directive | Data Value Size | Data Length | Endian |
+| Directive | Data Value Size | Data Length | Multi-Word Endianness |
 |:--|:-:|:--|:--|
 | `.byte` | 1 byte | Variable | N/A |
 | `.2byte` | 2 bytes | Variable | Default |
@@ -251,7 +250,7 @@ The syntax of usage is simply the directive followed the a data values to be wri
 
 The `.byte`, `.cstr`, and `.asciiz` directives can be used to define character strings delineated by a `"` or `'`. Quotes and apostrophes within the quoted string should be escaped. The data values generated will be the ASCII values for each character in the string. Python-style character escapes (e.g., `\t`, `\n`, `\x21`) can be used. The `.cstr` and `.asciiz` directives can be used only with strings and will appends a configurable byte value to the end of the string. This terminating byte value defaults to zero (`0`), but [can be configured to be a different value](https://github.com/michaelkamprath/bespokeasm/wiki/Instruction-Set-Configuration-File#general).
 
-For multi-byte types (`.2byte`, `.4byte`, etc), the endian representation of each individual value uses the configured default endianness specified in the instruction set configuration file. 
+For multi-byte types (`.2byte`, `.4byte`, etc), the multi-word endianness representation of each individual value uses the configured default multi-word endianness specified in the instruction set configuration file. 
 
 This example includes a label to be used to make the data's address usable elsewhere in the assembly code:
 ```asm
@@ -275,6 +274,62 @@ int16_value:
 int32_value:
 	.4byte $deadbeef
 ```
+### Data and Word Size
+Since **BespokeASM** is designed to be used with a variety of different CPUs, it can [support differing word sizes](./Instruction-Set-Configuration-File#data-words-and-endianness). The data directives describe data in specific 8-bit byte sizes. If the CPU's word size is larged than the individual data value, then each individual data value will be placed into the least signficant bits of a distinct word. For eacble, the following `.byte` desclarion:
+
+```asm
+.byte $01, $02, $03, $04
+```
+
+Would be represented in 16-bit words as follows:
+
+```
+address 0: 0x0001
+address 1: 0x0002
+address 2: 0x0003
+address 3: 0x0004
+```
+
+If the word size is smaller than the individual data value, then the data value will be subdivided into it the least number of words needed to represent the data size, and then laid out according to the multi-word endianness. For example, if the word size is 16-bits and the multi-word endianness is `big`, then the following `.4byte` declaration:
+
+```asm
+.4byte $01020304
+```
+
+Would be represented in 16-bit words as follows:
+
+```
+address 0: 0x0102
+address 1: 0x0304
+```
+
+This is true for strings as well. For example, the following `.cstr` declaration:
+
+```asm
+.cstr "Hello, World!"
+```
+
+Would be represented in 16-bit words as follows:
+
+```
+address  0: 0x0048
+address  1: 0x0065
+address  2: 0x006c
+address  3: 0x006c
+address  4: 0x006f
+address  5: 0x0020
+address  6: 0x0057
+address  7: 0x006f
+address  8: 0x0072
+address  9: 0x006c
+address 10: 0x0064
+address 11: 0x0021
+address 12: 0x0000
+```
+
+Note that the last word is a terminating null byte.
+
+_NOTE: In the future, **BespokeASM** will support the ability to compact the values of a data directive when the value size is smaller than the word size._
 
 #### Embedded Strings
 If the features [is enabled for the instruction set](https://github.com/michaelkamprath/bespokeasm/wiki/Instruction-Set-Configuration-File#general), a quoted string using double quotes `"` may be placed anywhere in the assembly code and byte code will be generated based on the UTF8 values of the string's characters follow with the string termination character configured for the ISA.  This effectively allows the creation of a `.cstr` without the `.cstr` directive. Note that single quotes `'` cannot be used for creating embedded strings.
@@ -285,9 +340,9 @@ Additional assembly files other than the target file indicated in the command in
 ```asm
 #include "filename.asm"
 ```
-Where `filename.asm` is the name of the file desired to be included. BespokeASM will search the include directories to find a file with the indicated filename. The include directory list includes the directory that contains the target file identified on command invocation, and any additional include directories identified by arguments to the command invocation. 
+Where `filename.asm` is the name of the file desired to be included. BespokeASM will search the include directories to find a file with the indicated filename. The include directory list includes the directory that contains the target file identified on command invocation, and any additional include directories identified by arguments to the command invocation.
 
-When an assembly file is included by this directive, it is functionally equivalent to the the contents of the included file be present where the `#include` directive is. If `.org` directives are used in the included file, care should be taken such that the address of instructions do not collide between source files. BespokeASM will error if it detects that two or more instructions occupy the same address. 
+When an assembly file is included by this directive, it is functionally equivalent to the the contents of the included file be present where the `#include` directive is. If `.org` directives are used in the included file, care should be taken such that the address of instructions do not collide between source files. BespokeASM will error if it detects that two or more instructions occupy the same address.
 
 The inclusion of assembly files can be nested. However, BespokeASM will error if any given file ends up being included more than once.
 
@@ -423,7 +478,7 @@ n_value:
 ; Code
 ;
 
-.org 0               ; code goes in ROM 
+.org 0               ; code goes in ROM
 start:
   push [n_value]     ; push the value at n_value onto the stack
   call factorial     ; jump to the factorial subroutine
@@ -474,7 +529,7 @@ multiply:
   mov a,b          ; copy multiplicand to B to set up for add loop
   mov [sp+3],i     ; copy multiplier to I
   dec i            ; decrement I for 0-based loop
-  jc .zero         ; was multiplier zero? If so, carry was set on the dec so jump to m_zero             
+  jc .zero         ; was multiplier zero? If so, carry was set on the dec so jump to m_zero
 .loop:             ; local scope label indicating the start of the summation loop
   jz .end          ; jump to done if multiplier counter is now zero
   add b            ; add b to a
@@ -484,5 +539,4 @@ multiply:
   mov a,0          ; set the return value to zero
 .end:              ; local-scope label indicating the end of the subroutine
   rts              ; return from subroutine
-
 ```
