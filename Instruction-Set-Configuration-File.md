@@ -106,6 +106,50 @@ The address and value of the word remain the same; only the order of segments wi
 
 Intra-word endianness is set in the `general` section of the configuration file. The default is `big`. This feature is rarely needed, so the default is usually sufficient.
 
+## String Byte Packing for Data Directives
+
+When `string_byte_packing` is enabled in the `general` section, quoted strings in [`.byte` and `.cstr` data directives](./Assembly-Language-Syntax#data-directives) are packed tightly into words, rather than each character being placed in its own word. This feature is only available if `word_size` is a multiple of 8 and at least 16. If not set, the default behavior is to place each character in its own word.
+
+For example, with `word_size: 16` and `string_byte_packing: true`, the directive:
+
+```asm
+.cstr "Hello World"
+```
+
+will produce the following 16-bit words (big-endian):
+
+```
+0x4865, 0x6c6c, 0x6f20, 0x576f, 0x726c, 0x6400
+```
+
+If the string does not fill the last word, the value of `string_byte_packing_fill` (default 0) is used to pad the remaining bytes. For example, with `word_size: 32`, `string_byte_packing: true`, and `string_byte_packing_fill: 0xFF`:
+
+```asm
+.byte "Hello World"
+```
+
+will produce:
+
+```
+0x48656c6c, 0x6f20576f, 0x726c64FF
+```
+
+For `.cstr`, the configured `cstr_terminator` value is always appended to the string before packing and padding. If the terminator does not fill the last word, the remaining bytes are padded with `string_byte_packing_fill`.
+
+For example, with `word_size: 32`, `string_byte_packing: true`, `string_byte_packing_fill: 0xFF`, and `cstr_terminator: 0xAA`:
+
+```asm
+.cstr "Hello World!"
+```
+
+will produce:
+
+```
+0x48656c6c, 0x6f20576f, 0x726c6421, 0xAAFFFFFF
+```
+
+If `string_byte_packing` is not enabled, the default behavior is to emit each character (and the terminator for `.cstr`) in its own word, regardless of `string_byte_packing_fill`.
+
 # Configuration Sections
 The configuration has the following main sections:
 
@@ -122,11 +166,13 @@ The `general` section defines the general configuration of **BespokeASM** and va
 | `multi_word_endianness` | string | _(Optional)_ Defines the endianness of multi-word values. Allowed values are `big` and `little`. If not present, this option defaults to `big`. |
 | `intra_word_endianness` | string | _(Optional)_ Defines the endianness of intra-word segments when converting to bytes. Allowed values are `big` and `little`. If not present, this option defaults to the value of `big`. |
 | `registers` | list[string] | _(Optional)_ A list of [register labels](./Assembly-Language-Syntax#register-labels) that will be used in this instruction set. Anything that is declared as a register label cannot be used as a constant or address label, and anything not declared as a register label cannot be used an a register operand. If not present, no register labels are defined. |
-| `min_version` | string | _(Optional)_ The minimum version of **BespokeASM** that this instruction set configuration file will work with.  If provided, **BespokeASM** will also do a counter-minimum version check to make sure this instruction set configuration file has the schema it is expecting. |
+| `min_version` | string | **(Required)** The minimum version of **BespokeASM** that this instruction set configuration file will work with.  **BespokeASM** will also do a counter-minimum version check to make sure this instruction set configuration file has the schema it is expecting. |
 | `identifier` | dictionary | _(Optional)_ Configures name and version information for the assembly language defined by this configuration file. This field is used both by language extension generation and source code language requirements. Contains the following key/value items:<br><ul><li>`name` - The name of the assembly language. Should not contain spaces, but hyphens and underscores are OK.</li><li>`version` - The version of the assembly language. Should be expressed as a semantic version, e.g. "0.1.3".</li><li>`extension` - _(Optional)_ The file extension (not including the period) used to identify source files containing this assembly language. Defaults to `asm`. **BespokeASM** will compile any text, but this extension is used primarily by language extensions to identify specific assembly language versions.</li></ul> |
 |`origin`| integer | _(Optional)_ Defines the default starting origin address for byte code generated with this configuration file. This is an offset from the start of the `GLOBAL` memory zone. The starting origin defaults to an address of `0` if this option is not present. |
 |`cstr_terminator`| integer | _(Optional)_ Defines the terminating character for byte sequences made with the `.cstr` data directive. Defaults to `0` if unset. |
 |`allow_embedded_strings`| boolean| _(Optional)_ If set `true`, the compiler will allow the [embedded string](./Assembly-Language-Syntax#embedded-strings) feature. Defaults to `false`.|
+| `string_byte_packing` | boolean | _(Optional)_ If set to `true`, quoted strings in `.byte` and `.cstr` data directives will be packed tightly into words, rather than each character being placed in its own word. Only allowed to be `true` if `word_size` is a multiple of 8 and at least 16. Defaults to `false`. |
+| `string_byte_packing_fill` | integer | _(Optional)_ The byte value (0-255) used to pad the last word when string byte packing is enabled and the string does not fill all bytes in the word. Defaults to `0` if not present. |
 
 ## Predefined Values
 Both compiler constants and memory blocks can be defined in the ISA configuration file, and the labels defined with these entities can be used in code compiled with the ISA configuration file. This section is identified with the `predefined` key and contains a dictionary with the following key/values.

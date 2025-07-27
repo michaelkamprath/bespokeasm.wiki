@@ -232,7 +232,7 @@ There are a few byte code generation directives supported:
 | `.zero N` | Shorthand for `.fill N, 0` |
 | `.zerountil X` | Fills the next words up to and including address `X` with the value of `0`. Will emit nothing if address `X` is less than the address location of this directive. |
 
-### Data
+### Data Directives
 A data directive allows for explicitly set byte code. Like an instruction, its relative position in the assembly code defines its memory address, but unlike the instruction the byte code edited is directly defined in the assembly code. When paired with a label, a data directive can be used to define variables and other memory blocks.
 
 The data directives have several forms, each indicating how much data is being defined:
@@ -275,7 +275,7 @@ int32_value:
 	.4byte $deadbeef
 ```
 ### Data and Word Size
-Since **BespokeASM** is designed to be used with a variety of different CPUs, it can [support differing word sizes](./Instruction-Set-Configuration-File#data-words-and-endianness). The data directives describe data in specific 8-bit byte sizes. If the CPU's word size is larged than the individual data value, then each individual data value will be placed into the least signficant bits of a distinct word. For eacble, the following `.byte` desclarion:
+Since **BespokeASM** is designed to be used with a variety of different CPUs, it can [support differing word sizes](./Instruction-Set-Configuration-File#data-words-and-endianness). The data directives describe data in specific 8-bit byte sizes. If the CPU's word size is larger than the individual data value, then each individual data value will be placed into the least signficant bits of a distinct word by default. For example, the following `.byte` declaration:
 
 ```asm
 .byte $01, $02, $03, $04
@@ -290,7 +290,7 @@ address 2: 0x0003
 address 3: 0x0004
 ```
 
-If the word size is smaller than the individual data value, then the data value will be subdivided into it the least number of words needed to represent the data size, and then laid out according to the multi-word endianness. For example, if the word size is 16-bits and the multi-word endianness is `big`, then the following `.4byte` declaration:
+If the word size is smaller than the individual data value, then the data value will be subdivided into the least number of words needed to represent the data size, and then laid out according to the multi-word endianness. For example, if the word size is 16-bits and the multi-word endianness is `big`, then the following `.4byte` declaration:
 
 ```asm
 .4byte $01020304
@@ -303,7 +303,8 @@ address 0: 0x0102
 address 1: 0x0304
 ```
 
-This is true for strings as well. For example, the following `.cstr` declaration:
+#### String Data and Byte Packing
+By default, strings in `.byte`, `.cstr`, and `.asciiz` directives are expanded so that each character (and the terminator for `.cstr`/`.asciiz`) is placed in its own word, regardless of the word size. For example, the following `.cstr` declaration:
 
 ```asm
 .cstr "Hello, World!"
@@ -329,7 +330,7 @@ address 12: 0x0000
 
 Note that the last word is a terminating null byte.
 
-_NOTE: In the future, **BespokeASM** will support the ability to compact the values of a data directive when the value size is smaller than the word size._
+_Note: The default behavior can be changed by enabling the [`string_byte_packing`](./Instruction-Set-Configuration-File#string-byte-packing-for-data-directives) option in the configuration file. When enabled, quoted strings in `.byte` and `.cstr` will be packed tightly into words, and the padding behavior is controlled by the [`string_byte_packing_fill`](./Instruction-Set-Configuration-File#string-byte-packing-for-data-directives) option. See the [Instruction Set Configuration File documentation](./Instruction-Set-Configuration-File#string-byte-packing-for-data-directives) for details and examples._
 
 #### Embedded Strings
 If the features [is enabled for the instruction set](https://github.com/michaelkamprath/bespokeasm/wiki/Instruction-Set-Configuration-File#general), a quoted string using double quotes `"` may be placed anywhere in the assembly code and byte code will be generated based on the UTF8 values of the string's characters follow with the string termination character configured for the ISA.  This effectively allows the creation of a `.cstr` without the `.cstr` directive. Note that single quotes `'` cannot be used for creating embedded strings.
