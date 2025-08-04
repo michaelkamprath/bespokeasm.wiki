@@ -305,9 +305,9 @@ The `instructions` section of a macro definition lists in order the instruction 
 * `@ARG(x)` - Generates a value based on the argument numeric expression of the `x` macro operand
 * `@REG(x)` - Generates a value based on the register label used in the `x` macro operand.
 
-The specific value emitted by each macro token depends on the operand type that the `x` macro operand is configured to be in the `operands` section of this macro configuration. The following table lists what each macro token will generate for all supported operand types. 
+The specific value emitted by each macro token depends on the operand type that the `x` macro operand is configured to be in the `operands` section of this macro configuration. The following table lists what each macro token will generate for all supported operand types.
 
-| Operand Type | _operand argument_</br></br>`@ARG(x)` | _operand register_</br></br>`@REG(x)` | _entire operand_</br></br>`@OP(x)` |
+| Operand Type | <center>_operand argument_</center><p><center>`@ARG(x)`</center></p> | <center>_operand register_</center><p><center>`@REG(x)`</center></p> | <center>_entire operand_</center><p><center>`@OP(x)`</center></p> |
 |:--|:--|:--|:--|
 | `numeric` | The original numeric expression | *error* | The original numeric expression |
 | `indirect_numeric` | The numeric expression of the indirect address | *error* | The entire operand, including the `[ ]` brackets |
