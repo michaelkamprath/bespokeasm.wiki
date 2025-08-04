@@ -246,10 +246,35 @@ The `instructions` section defines supported instruction mnemonics. Each instruc
 
 | Option Key | Value Type | Description |
 |:-:|:-:|:--|
+| `aliases` | list[string] | _(Optional)_ A list of alternative mnemonics for this instruction. Each alias is accepted as a valid mnemonic in assembly source and language extensions, and generates the same code as the root mnemonic. All aliases must be globally unique across all mnemonics and aliases. |
 | `bytecode` | dictionary | A dictionary that describes the base byte code for this instruction that should be emitted to indicate the instruction. The key and values that must be present are:<p></p><ul><li>`value` - The value of the byte code</li><li>`size` - The bit size of the byte code. The value will be masked to this bit size.</li><li>`endian` - _(Optional)_ The endian of the instruction prefix byte code. Useful only if the instruction byte code bits size is greater than 8. Defaults to the `general` endian setting.</li><li>`suffix` - _(Optional)_ Defines a byte code fragment that will be appended to the byte code built by the base byte code augmented by operand sourced byte code fragments. This Is itself a dictionary that contains the `value` and `size` keys with similar meaning, but scoped to the suffix alone. A suffix is only created if this configuration is set.</li></ul>This base byte code can be augmented by instruction operands in order to form the finalized byte code for the overall instruction.  |
 | `operands` | dictionary | A dictionary that configures the set of operands that are allowed for this instruction mnemonic. The key and values that are used in this dictionary are described in the table below. If not present, then the instruction mnemonic is assumed to have no operands. |
 | `variants`| list | *(Optional)* This options allows the specification of one or more alternative configurations for the mnemonic. This is useful when a different instruction byte code prefix should be emitted for a certain operand signature. The value of this key is a list, and each list element is another instruction configuration with `bytecode` and `operands` as specified above. Variant configurations are processed if the operands do not match the main configurations, and then each variant configuration is processed in order present in the list, using the first match found to generate the byte code. |
 
+#### Instruction Aliases
+
+You can define alternative mnemonics (aliases) for an instruction using the `aliases` field in the instruction's configuration. Aliases are treated as first-class mnemonics: they are accepted in assembly source, generate the same code as the root mnemonic, and are included in language extension syntax highlighting. All aliases must be globally unique across all mnemonics and aliases in the configuration.
+
+- The `aliases` field is a list of one or more alternative names for the instruction mnemonic.
+- If `aliases` is not present, the instruction has no aliases.
+- Aliases are not supported for macros (only for native instructions).
+
+**Example:**
+
+```yaml
+instructions:
+  jsr:
+    aliases: [call, jump_to_subroutine]
+    bytecode:
+      value: 42
+      size: 8
+  nop:
+    bytecode:
+      value: 0
+      size: 8
+```
+
+In this example, `jsr`, `call`, and `jump_to_subroutine` are all valid mnemonics for the same instruction. Any of these can be used in assembly code, and they will generate the same machine code.
 ### Instruction Operands Configuration
 The `operands` configuration for an instruction requires at least one of `operand_sets` or `specific_operands`, or both.
 
