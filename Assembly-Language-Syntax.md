@@ -420,6 +420,35 @@ The `#mute` and `#unmute` preprocessor directives can be used to control whether
 
 To suppress the emission of byte code from the subsequent code lines in a file, use the `#mute` preprocessor directive. To restore the emission of byte code from subsequent code lines, use the `#unmute` or `#emit` preprocessor directives. The mute and unmute actions stack within the scope of a code file. That is, if for example two `#mute` preprocessor directives have ben included in code, two subsequent `#unmute` or `#emit` preprocessor director are needed to restore byte code emission. The `#mute` directive has no impact on byte code resulting from code loaded subsequently from an `#include` directive. [Conditional compilation](#compilation-control) will control whether a `#mute` or `#unmute` preprocessor directive is applied.
 
+#### Compile-time Printing
+During compilation you can emit informational messages using the `#print` preprocessor directive. This is useful for surfacing configuration state, feature flags, or progress while assembling.
+
+Syntax:
+```asm
+#print "message"
+#print <min-verbosity> "message"
+```
+
+Behavior:
+- Prints the quoted string to standard output.
+- Respects [conditional compilation](#compilation-control): messages are emitted only when the current condition block is active.
+- Respects [bytecode emission control](#bytecode-emission-control): messages are suppressed while muted (`#mute`/`#unmute`).
+- If `<min-verbosity>` is provided, the message is printed only when the assembler's log verbosity is greater than or equal to that integer as set by the `-v` command line option. If omitted, the message is always eligible to print (subject to the two controls above).
+
+Examples:
+```asm
+#print "building utilities"
+#print 2 "detailed build step"
+
+#if FEATURE_ENABLED
+  #print "feature enabled"
+#endif
+
+#mute
+#print "this will not print"
+#unmute
+#print "mute lifted"
+```
 
 # Examples
 ## Ben Eater SAP-1
