@@ -31,6 +31,7 @@ bespokeasm —version
 | `update-config` | Update an ISA configuration file to the latest format | - |
 | `generate-extension vscode` | Generate a VSCode language syntax highlighting extension | - |
 | `generate-extension sublime` | Generate a Sublime Text language syntax highlighting extension | - |
+| `generate-extension vim` | Generate Vim syntax highlighting (syntax + ftdetect) | - |
 
 ---
 
@@ -92,13 +93,17 @@ bespokeasm generate-extension editor-key -c isa-config.yaml -d /path/to/config/d
 Where `editor-key` is one of:
 * `vscode` - Visual Studio Code
 * `sublime` - Sublime Text
+* `vim` - Vim (syntax highlighting + filetype detection)
 
 Supported options for the `generate-extension` command are:
 * `--config-file`/`-c` - File path to the JSON or YAML instruction set architecture configuration file. **Required.**
 * `--verbose`/`-v` - Verbose output. Can be repeated for higher levels of verbosity, for example, `-vvv` will have a more verbose output than `-v`.
-* `--editor-config-dir`/`-d` - The directory where the editor's configuration and extensions are installed. Defaults to `~/.vscode/` for `vscode` and `~/` for `sublime`.
+* `--editor-config-dir`/`-d` - The directory where the editor's configuration and extensions are installed. Defaults:
+  * `vscode`: `~/.vscode/`
+  * `sublime`: `~/`
+  * `vim`: `~/.vim/`
 * `--language-name`/`-l` - The name of the language that is reported to the editor. Defaults to the value provided in the instruction set configuration file.
-* `--language-version`/`-k` - The version string of the language that is reported to the editor. Defaults to the value provided in the instruction set configuration file, or `0.0.1` if not present. Should be formatted as a semantic version string.
+* `--language-version`/`-k` - The version string of the language that is reported to the editor. Defaults to the value provided in the instruction set configuration file, or `0.0.1` if not present. Should be formatted as a semantic version string. (Unused by Vim, kept for parity.)
 * `--code-extension`/`-x` - The file extension to identify code files of this assembly language. Defaults to `asm` if this option is not present.
 
 ### Visual Studio Code
@@ -117,6 +122,22 @@ The generated `.sublime-package` file includes a color scheme tuned for the Besp
 ```
 Where `your-language-name` is the language name you configured in the instruction set configuration file used to generate the relevant `.sublime-package` file.
 
+### Vim
+The Vim generator creates two files under your Vim configuration directory (default `~/.vim/`):
+- `syntax/<language-id>.vim`: syntax highlight groups and colors
+- `ftdetect/<language-id>.vim`: filetype detection for your chosen code extension (e.g., `*.asm`)
+
+Notes:
+- The Vim filetype is derived from your ISA name as `<isa-name>-assembly`, lowercased with dashes removed (e.g., `bespokeasm-test-assembly` → `bespokeasmtestassembly`).
+- After generation, restart Vim or reload your configuration. If using Neovim, the same files work in `~/.config/nvim/`.
+- This generator focuses on syntax highlighting and filetype detection; it does not install snippets or language configuration.
+
+You should add the following settings to your `.vimrc` file to ensure that your syntax highlighting is applied to your code files:
+```vim
+filetype indent plugin on
+syntax on
+set termguicolors
+```
 # Contributions
 Contributions are welcome. All contributions should pass the configured linters. A `pre-commit` hook can be configured to lint all code at commit time. The configuration can be found in the `.pre-commit-config.yaml` file in this repository. To install:
 
