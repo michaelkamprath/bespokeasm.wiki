@@ -1,9 +1,9 @@
 # Requirements
-`bespokeasm` requires Python 3.9 or greater. 
+`bespokeasm` requires Python 3.11 or greater.
 
 # Installation
 
-To install, clone this repository and install using `pip`. 
+To install, clone this repository and install using `pip`.
 
 ```sh
 git clone git@github.com:michaelkamprath/bespokeasm.git
@@ -99,9 +99,9 @@ Supported options for the `generate-extension` command are:
 * `--config-file`/`-c` - File path to the JSON or YAML instruction set architecture configuration file. **Required.**
 * `--verbose`/`-v` - Verbose output. Can be repeated for higher levels of verbosity, for example, `-vvv` will have a more verbose output than `-v`.
 * `--editor-config-dir`/`-d` - The directory where the editor's configuration and extensions are installed. Defaults:
-  * `vscode`: `~/.vscode/`
+  * `vscode`: `~/.vscode/` - For Cursor, this should be set to `~/.cursor/`
   * `sublime`: `~/`
-  * `vim`: `~/.vim/`
+  * `vim`: `~/.vim/` - For Neovim, this should be set to `~/.config/nvim/`
 * `--language-name`/`-l` - The name of the language that is reported to the editor. Defaults to the value provided in the instruction set configuration file.
 * `--language-version`/`-k` - The version string of the language that is reported to the editor. Defaults to the value provided in the instruction set configuration file, or `0.0.1` if not present. Should be formatted as a semantic version string. (Unused by Vim, kept for parity.)
 * `--code-extension`/`-x` - The file extension to identify code files of this assembly language. Defaults to `asm` if this option is not present.
