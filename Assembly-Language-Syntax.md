@@ -97,9 +97,125 @@ A register label is defined in the [instruction set configuration file](./Instru
 Both address labels and constant labels can be defined to be applicable only in a given scope. A scope defines to what extent a label is visible and usable by other lines of code. The allowed scopes are:
 
 * **Global** - Visible everywhere. These labels are not prefixed with a `.` or `_`.
+* * **Named** - User-defined scopes with custom prefixes that can be shared across files. See [Named Label Scopes](#named-label-scopes).
 * **File** - Visible only in the same file. Use a leading `_` to indicate file scope.
 * **Local** - Visible only between two non-local labels in the same file, or between a non-local label and an `.org` directive, or between a non-local label and the end of file. Use a leading `.` to indicate local scope.
   * Local labels cannot be defined before the first non-local label or between a `.org` and a non-local label.
+
+
+**Scope Precedence:**
+When resolving symbols, BespokeASM follows this precedence order:
+1. Local scope (`.` prefix)
+2. Named scopes in reverse activation order (uses named scope's defined prefix)
+3. File scope (`_` prefix)
+4. Global scope (no prefix)
+
+#### Named Label Scopes
+Named label scopes allow you to create custom symbol namespaces with user-defined prefixes. This is useful for organizing symbols in libraries and larger projects, making them accessible across multiple files.
+
+##### Creating a Named Scope
+The syntax for creating a new named label scope is:
+```asm
+#create-scope "scope-name" prefix="prefix_"
+```
+Where:
+* `scope-name`: The name of the scope being created. This name may not contain white space. Using the same `scope-name` across multiple `#create-scope` statements in the same compilation is considered to be an error.
+* `prefix`: The string that symbols need to be prefixed with to be included in the namespace. The `prefix=...` parameter is optional. If not included, the prefix value defaults to the underscore character (`_`). Named scopes with `_` prefix take precedence over built-in file scope. Scope prefixes cannot start with `.` to avoid confusion with local scope.
+
+When this directive is encountered in compilation, the named scope is also activated as if the `#use-scope` directive was used.
+
+**Important:** Labels and constants can only be **created into** a named scope in the same file where that named scope was created. This restriction allows libraries to control their namespace. If a different file activates the named scope and defines a label with that scope's prefix, the label will fall back to the normal scope hierarchy (global, file, or local scope) instead of being added to the named scope. Labels already in the named scope can still be **referenced** from any file that activates that scope.
+
+##### Using a Named Scope
+In order to activate a named label scope to be used in the current compilation file, the following syntax is used:
+```asm
+#use-scope "scope-name"
+```
+When `#use-scope` is encountered in compilation, then labels in the identified named label space are resolved on subsequent code lines until the named label space is deactivated or the end of the file. Name label space activation is valid only in the current file and does not project into any files loaded using `#include`.
+
+**Forward References:** Named scopes can be activated with `#use-scope` **before** they are created with `#create-scope`. This is intentional and enables flexible library workflows where a main file can declare its dependencies at the top, then include library files that define those scopes later. The assembler will validate that all used scopes are eventually defined during compilation.
+
+##### Deactivating a Named Scope
+```asm
+#deactivate-scope "scope-name"
+```
+
+
+##### Examples
+
+**Basic Usage:**
+```asm
+; Define a graphics scope
+#create-scope "graphics" prefix="gfx_"
+#use-scope "graphics"
+
+gfx_screen_width: .2byte 320    ; Goes to graphics named scope
+global_config: .byte 100        ; Goes to global scope (no matching prefix)
+_file_local: .byte 0            ; Goes to file scope (no matching prefix)
+
+; Named scopes can be shared across files via #include
+```
+
+**File Restriction Example:**
+```asm
+; === library.asm ===
+#create-scope "mylib" prefix="lib_"
+
+lib_init: .byte 1               ; Creates label in mylib named scope
+lib_version: .byte 2            ; Creates label in mylib named scope
+
+; === main.asm ===
+#use-scope "mylib"              ; Activate the scope for resolution
+#include "library.asm"
+
+; Can reference library labels
+jmp lib_init                    ; Works! Resolves to label in mylib scope
+
+; But cannot create labels into the library's scope
+lib_custom: .byte 3             ; Does NOT go to mylib scope!
+                                ; Falls back to global scope instead
+```
+
+**Underscore Prefix for Exporting Internal Symbols:**
+```asm
+; === mathlib.asm ===
+; Use underscore prefix to "export" what would normally be file-local symbols
+#create-scope "mathlib" prefix="_"
+
+_multiply: .byte 100            ; Goes to mathlib named scope (not file scope!)
+_divide: .byte 200              ; Goes to mathlib named scope (not file scope!)
+_internal_flag: .byte 0         ; Also goes to mathlib named scope
+
+; === main.asm ===
+#use-scope "mathlib"            ; Activate mathlib scope
+#include "mathlib.asm"
+
+; Can now reference these "exported" symbols
+call _multiply                  ; Works! Resolves from mathlib named scope
+call _divide                    ; Works! Resolves from mathlib named scope
+
+; Note: Named scope with _ prefix takes precedence over built-in file scope
+```
+
+**Forward Reference Pattern:**
+```asm
+; === main.asm ===
+; Declare dependencies before they're defined
+#use-scope "graphics"
+#use-scope "audio"
+
+gfx_buffer: .2byte 640          ; Tries to use graphics scope (not created yet)
+                                ; Falls back to global since scope not created here
+
+#include "graphics_lib.asm"     ; This file creates the "graphics" scope
+#include "audio_lib.asm"        ; This file creates the "audio" scope
+
+; Now can reference labels from those scopes
+jmp gfx_init                    ; Resolves from graphics named scope
+call snd_play                   ; Resolves from audio named scope
+```
+
+
 
 ## Memory Zones
 A named memory zone is a contiguous address range in the ISA's address space, identified by an alphanumeric string. Additional conditions:
@@ -345,10 +461,16 @@ Where `filename.asm` is the name of the file desired to be included. BespokeASM 
 
 When an assembly file is included by this directive, it is functionally equivalent to the the contents of the included file be present where the `#include` directive is. If `.org` directives are used in the included file, care should be taken such that the address of instructions do not collide between source files. BespokeASM will error if it detects that two or more instructions occupy the same address.
 
+The `#include` directive is affected by [conditional compilation](#compilation-control). If the `#include` directive appears inside an inactive conditional block (e.g., within `#if 0` ... `#endif`), the file will not be included.
+
 The inclusion of assembly files can be nested. However, BespokeASM will error if any given file ends up being included more than once.
 
 #### Require Language Version
-An assembly source file can require a version check of the assembly language version as identified `identifier` key of [the General section](./Instruction-Set-Configuration-File#general) of the assembly language configuration file being used for compilation. This is done using a `#require` preprocessor directive. The specific format is:
+An assembly source file can require a version check of the assembly language version as identified `identifier` key of [the General section](./Instruction-Set-Configuration-File#general) of the assembly language configuration file being used for compilation. This is done using a `#require` preprocessor directive. Failing to meet the version requirement will cause the assembly process to exit with an error.
+
+The `#require` directive supports two syntax formats:
+
+**Legacy String Format:**
 ```asm
 #require "language-id comparator version-string"
 ```
@@ -357,12 +479,25 @@ where:
 * `comparator` is a comparison operator, such as `>=`, `>`, `==`, etc. The most common comparison operator will be `>=`.
 * `version-string` is a semantic version string, e.g. `1.2.3`
 
-The version check is done at the moment the line with the `#require` preprocessor directive is processed. This means any given code file can have multiple `#require` checks. This is useful if you want to enforce a version range. For example:
+Examples:
 ```asm
 #require "test-lang >= 0.5.0"
 #require "test-lang < 1.0.0"
 ```
-This would requires that the configuration file being used for compilation be for the language with the name `test-lang` and be a version between `0.5.0` inclusive and `1.0.0` exclusive. 
+
+**Symbol-Based Format:**
+```asm
+#require symbol-expression comparator symbol-expression
+```
+This format uses the same [symbol expression](#language-version-symbols) syntax as compilation control directives and supports the built-in language version symbols.
+
+The version check is done at the moment the line with the `#require` preprocessor directive is processed. This means any given code file can have multiple `#require` checks. This is useful if you want to enforce a version range.
+
+Examples:
+```asm
+#require __LANGUAGE_NAME__ == test-lang
+#require __LANGUAGE_VERSION__ >= 2.0.1
+```
 
 #### Creating Memory Zones
 A memory zone can be defined with the following directive
@@ -382,9 +517,60 @@ C-like preprocessor macros can be defined with the `#define` directive. The synt
 ```
 Where `<symbol>` is the symbol for the macro that can be used elsewhere in the code, and `<value>` is the replacement value for wherever that symbol is used. The `<value>` can be left empty, which is equivalent to assigning an empty string to be the replacement value for the `<symbol>`. If the replacement value is intend to be interpreted as a string, it should be quoted with either single or double quotes.
 
-Later, when a defined `<symbol>` is used in code, **BespokeASM** will immediately replace the `<symbol>`'s text with the defined `<value>` for that `<symbol>`. If the `<symbol>` is not defined when that line of code is read, then no replacement occurs. Symbol replacement is done recursively, so if one preprocessor macro symbol's replacement value is a string that contains another preprocessor mark symbol, that second preprocessor macro symbol is then replaced. This continues until nor symbol replacement occurs. An error will be generated if a symbol replacement loop is detected (e.g., symbol A is replaced by symbol B, which itself is replaced by symbol A). 
+Later, when a defined `<symbol>` is used in code, **BespokeASM** will immediately replace the `<symbol>`'s text with the defined `<value>` for that `<symbol>`. If the `<symbol>` is not defined when that line of code is read, then no replacement occurs. Symbol replacement is done recursively, so if one preprocessor macro symbol's replacement value is a string that contains another preprocessor mark symbol, that second preprocessor macro symbol is then replaced. This continues until nor symbol replacement occurs. An error will be generated if a symbol replacement loop is detected (e.g., symbol A is replaced by symbol B, which itself is replaced by symbol A).
 
-Note that parametric preprocessor macro symbols (e.g., `FOO(x)`) are not allowed. While this feature can be used to create simple code macros in code, complex and even parametric macros should be created with [Instructions Macros feature](https://github.com/michaelkamprath/bespokeasm/wiki/Instruction-Set-Configuration-File#instruction-macros). Similarly, these preprocessor macros can be used to define constants in code, but the [constant label feature](#constant-label) is a better way to do that. The primary use case for preprocessor macros is to define symbols that can be used in [compilation control](#compilation-control). 
+Note that parametric preprocessor macro symbols (e.g., `FOO(x)`) are not allowed. While this feature can be used to create simple code macros in code, complex and even parametric macros should be created with [Instructions Macros feature](https://github.com/michaelkamprath/bespokeasm/wiki/Instruction-Set-Configuration-File#instruction-macros). Similarly, these preprocessor macros can be used to define constants in code, but the [constant label feature](#constant-label) is a better way to do that. The primary use case for preprocessor macros is to define symbols that can be used in [compilation control](#compilation-control).
+
+#### Language Version Symbols
+BespokeASM provides built-in preprocessor symbols that expose information about the language defined in the ISA configuration file. These symbols are automatically available for use in [compilation control](#compilation-control) directives and the symbol-based format of the [`#require` directive](#require-language-version).
+
+The following built-in symbols are available:
+
+| Symbol | Description | Example Value |
+|:--|:--|:--|
+| `__LANGUAGE_NAME__` | The language name from the ISA configuration | `sap1-lang` |
+| `__LANGUAGE_VERSION__` | The complete semantic version string | `1.2.3` |
+| `__LANGUAGE_VERSION_MAJOR__` | The major version number | `1` |
+| `__LANGUAGE_VERSION_MINOR__` | The minor version number | `2` |
+| `__LANGUAGE_VERSION_PATCH__` | The patch version number | `3` |
+
+These symbols can be used in expressions within `#if`, `#elif`, and `#require` directives to create conditional compilation based on language version. When used in comparisons, language name comparisons are typically done as string comparisons, while version number comparisons are done as numeric comparisons.
+
+**Examples:**
+```asm
+#if __LANGUAGE_NAME__ == sap1-lang
+    ; SAP-1 specific code
+#endif
+
+#if __LANGUAGE_VERSION_MAJOR__ >= 2
+    ; Use newer features available in v2+
+#elif __LANGUAGE_VERSION_MAJOR__ == 1
+    #if __LANGUAGE_VERSION_MINOR__ >= 5
+        ; Use features available in v1.5+
+    #else
+        ; Fallback for v1.0-1.4
+    #endif
+#else
+    ; Fallback for older versions
+#endif
+
+#require __LANGUAGE_VERSION_MAJOR__ >= 1
+#require __LANGUAGE_VERSION_MAJOR__ < 3
+```
+
+**Important Note:** Mixed expressions that combine language version symbols with complex operators (`&&`, `||`, parentheses for grouping) are not supported. For example:
+```asm
+; ❌ NOT SUPPORTED - will generate an error
+#if __LANGUAGE_VERSION_MAJOR__ >= 1 && OTHER_SYMBOL == 2
+#if (SYMBOL == 4) && (__LANGUAGE_VERSION_MAJOR__ >= 0)
+
+; ✅ SUPPORTED - use separate blocks instead
+#if __LANGUAGE_VERSION_MAJOR__ >= 1
+#if OTHER_SYMBOL == 2
+    ; Both conditions are true
+#endif
+#endif
+```
 
 #### Compilation Control
 Control over which lines of assembly get compiled can be done with the C-like `#if`, `#elif`, `#else`, `#ifdef`, `#ifndef`, and `#endif` preprocessor directives. Individual lines of assembly are braced by compilation controls preprocessor directives, which control whether those lines of assembly will be compiled or not. Each can be used as follows:
@@ -398,9 +584,11 @@ Control over which lines of assembly get compiled can be done with the C-like `#
 * `#else` - Option. Creates a subordinate condition block that evaluates true only if all previous subordinate condition blocks in the overall compilation control block are false. Must follow a `#if`, `#elif`, `#else`, `#ifdef`, or `#ifndef`.
 * `#endif` - Terminates a compilation control block. Must come at the a compilation control block.
 
-A `<symbol-expression>` is an [expression](#numeric-expressions) that uses preprocessor macros, numeric values, and mathematical operators, but not code labels (address labels, constants, etc). Symbol expressions used in compilation control processor directives must resolve to numeric or strings values.
+A `<symbol-expression>` is an [expression](#numeric-expressions) that uses preprocessor macros, [language version symbols](#language-version-symbols), numeric values, and mathematical operators, but not code labels (address labels, constants, etc). Symbol expressions used in compilation control processor directives must resolve to numeric or string values.
 
-As an example, consider the following lines of code:
+**Important:** BespokeASM does not support complex boolean operators (`&&`, `||`) or parentheses for grouping within individual `#if` or `#elif` directives. Each directive can only contain a single comparison. To achieve complex conditional logic, use nested `#if` blocks as shown in the examples above.
+
+**Examples with user-defined symbols:**
 ```asm
 #define SYMBOL1 "test-string"
 #define SYMBOL2 57
@@ -414,6 +602,28 @@ As an example, consider the following lines of code:
 #endif
 ```
 In this example, only the `mov a,2` line will get compiled.
+
+**Examples with language version symbols:**
+```asm
+#if __LANGUAGE_NAME__ == sap1-lang
+    ; Include SAP-1 specific optimizations
+    ldi zero
+    out
+#elif __LANGUAGE_NAME__ == z80-lang
+    ; Include Z80 specific code
+    ld a, 0
+    out (0), a
+#endif
+
+#if __LANGUAGE_VERSION_MAJOR__ >= 2
+    ; Use new instruction available in version 2.0+
+    push [stack_ptr]
+#else
+    ; Use legacy instruction for older versions
+    mov [stack_ptr], sp
+    push sp
+#endif
+```
 
 #### Bytecode Emission Control
 The `#mute` and `#unmute` preprocessor directives can be used to control whether the byte code derived from code is included in certain outputs, notably the binary image and pretty printing with theIntel Hex or MinHex formats. This is useful when you have code that defines symbols to be used else where but the byte code resulting from the definition of those symbols should not be part of the final byte code results.
