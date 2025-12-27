@@ -163,9 +163,10 @@ The `general` section defines the general configuration of **BespokeASM** and va
 | `word_size` | integer | _(Optional)_ The default number of bits in a word. Defaults to a value of `8`. |
 | `word_segment_size` | integer | _(Optional)_ The default number of bits in a word segment. Defaults to the value of `word_size`. |
 | `endian` | string | **deprecated** _(Optional)_ Defines the endianness of multi-word values. Allowed values are `big` and `little`. If not present, this option defaults to `big`. |
-| `multi_word_endianness` | string | _(Optional)_ Defines the endianness of multi-word values. Allowed values are `big` and `little`. If not present, this option defaults to `big`. |
-| `intra_word_endianness` | string | _(Optional)_ Defines the endianness of intra-word segments when converting to bytes. Allowed values are `big` and `little`. If not present, this option defaults to the value of `big`. |
-| `registers` | list[string] | _(Optional)_ A list of [register labels](./Assembly-Language-Syntax#register-labels) that will be used in this instruction set. Anything that is declared as a register label cannot be used as a constant or address label, and anything not declared as a register label cannot be used an a register operand. If not present, no register labels are defined. |
+| `multi_word_endian` | string | _(Optional)_ Defines the endianness of multi-word values. Allowed values are `big` and `little`. If not present, this option defaults to `big`. |
+| `intra_word_endian` | string | _(Optional)_ Defines the endianness of intra-word segments when converting to bytes. Allowed values are `big` and `little`. If not present, this option defaults to the value of `big`. |
+| `registers` | list[string] or dict[sting:dict] | _(Optional)_ A list of [register labels](./Assembly-Language-Syntax#register-labels) strings that will be used in this instruction set. Anything that is declared as a register label cannot be used as a constant or address label, and anything not declared as a register label cannot be used an a register operand. If not present, no register labels are defined.<p>Alternatively, this is a dictionary where the keys are the register label strings and the value is a dictionary containing the following elements:<ul><li>`title` - _Optional_ A short display name for the register used in documentation outputs.</li><li>`description` - _Optional_ Descriptive text about the register. Markdown text is allowed.</li><li>`size` - _Optional_ The bit size of the register. If not present, the register size is assumed to be the `word_size`.</li></ul>|
+| `documentation` | dictionary | _(Optional)_ Documentation metadata for the instruction set. See [General Documentation](#general-documentation). |
 | `min_version` | string | **(Required)** The minimum version of **BespokeASM** that this instruction set configuration file will work with.  **BespokeASM** will also do a counter-minimum version check to make sure this instruction set configuration file has the schema it is expecting. |
 | `identifier` | dictionary | _(Optional)_ Configures name and version information for the assembly language defined by this configuration file. This field is used both by language extension generation and source code language requirements. Contains the following key/value items:<br><ul><li>`name` - The name of the assembly language. Should not contain spaces, but hyphens and underscores are OK.</li><li>`version` - The version of the assembly language. Should be expressed as a semantic version, e.g. "0.1.3".</li><li>`extension` - _(Optional)_ The file extension (not including the period) used to identify source files containing this assembly language. Defaults to `asm`. **BespokeASM** will compile any text, but this extension is used primarily by language extensions to identify specific assembly language versions.</li></ul> |
 |`origin`| integer | _(Optional)_ Defines the default starting origin address for byte code generated with this configuration file. This is an offset from the start of the `GLOBAL` memory zone. The starting origin defaults to an address of `0` if this option is not present. |
@@ -173,6 +174,19 @@ The `general` section defines the general configuration of **BespokeASM** and va
 |`allow_embedded_strings`| boolean| _(Optional)_ If set `true`, the compiler will allow the [embedded string](./Assembly-Language-Syntax#embedded-strings) feature. Defaults to `false`.|
 | `string_byte_packing` | boolean | _(Optional)_ If set to `true`, quoted strings in `.byte` and `.cstr` data directives will be packed tightly into words, rather than each character being placed in its own word. Only allowed to be `true` if `word_size` is a multiple of 8 and at least 16. Defaults to `false`. |
 | `string_byte_packing_fill` | integer | _(Optional)_ The byte value (0-255) used to pad the last word when string byte packing is enabled and the string does not fill all bytes in the word. Defaults to `0` if not present. |
+| `flags` | dictionary | _(Optional)_ Documents the flags operated on by various instructions (e.g., "carry", "overflow", etc). Each entry is keyed by the flag symbol and contains metadata such as `description`.  Generally only used for documentation purposes. |
+
+### General Documentation
+The `addressing_modes` entries may include `title` and `description` values. In legacy configurations, `description` maps to `title` and `details` maps to `description` when generating documentation.
+
+The `general` section may include a `documentation` dictionary to describe the ISA at a high level. All fields are optional; when omitted, documentation is skipped.
+
+| Option Key | Value Type | Description |
+|:-:|:-:|:--|
+| `description` | string | A short description of the instruction set architecture. |
+| `addressing_modes` | dictionary | _(Optional)_ A dictionary of addressing modes. Keys are addressing mode names and values are dictionaries with `title` and `description` strings (Markdown allowed). These keys are referenced by operand documentation `mode` values. |
+| `examples` | array | _(Optional)_ An array of example instructions. Each example is a dictionary with `title`, optional `description` (Markdown allowed), and `code`. |
+
 
 ## Predefined Values
 Both compiler constants and memory blocks can be defined in the ISA configuration file, and the labels defined with these entities can be used in code compiled with the ISA configuration file. This section is identified with the `predefined` key and contains a dictionary with the following key/values.
@@ -185,6 +199,14 @@ Compiler constants for numerical values can be defined for use in the instructio
 |`name`| string | The label string assigned to this constant value. This case-sensitive label can be used at compile time to reference the assigned integer value. |
 |`value`| integer | The integer value assigned to this constant. |
 
+Each constant entry may include an optional `documentation` dictionary:
+
+| Option Key | Value Type | Description |
+|:-:|:-:|:--|
+| `type` | string | The constant type. Allowed values are `subroutine`, `variable`, or `address`. |
+| `size` | integer | _(Optional)_ Size in bytes for `variable` constants. Required when `type` is `variable`. |
+| `description` | string | A short summary of the constant's meaning or usage. |
+
 ### Data Blocks
 Predefined data blocks can be used to reserve sections of memory for hardware features or common uses (such as buffers).  **BespokeASM**  will generate an error if the addresses of compiled code or data should ever overlap with predefined memory blocks. These are defined under the `data` key as a list of dictionaries:
 
@@ -195,6 +217,12 @@ Predefined data blocks can be used to reserve sections of memory for hardware fe
 |`size`| integer | The number of bytes associated with this data block (minimum 1). |
 |`value`| integer | _(Optional)_ The byte value to fill this data block with when generating a binary image. Defaults to `0` if not present. |
 
+Each data block entry may include an optional `documentation` dictionary:
+
+| Option Key | Value Type | Description |
+|:-:|:-:|:--|
+| `description` | string | A short summary of the data block's meaning or usage. |
+
 ### Memory Zone
 A predefined memory zone can be defined in the `predefined` section under `memory_zones`, as a list of dictionaries:
 
@@ -203,6 +231,13 @@ A predefined memory zone can be defined in the `predefined` section under `memor
 |`name`| string | The name of the memory zone. |
 |`start`| integer | The start address of the memory zone. |
 |`end`| integer | The end address of the memory zone. |
+
+Each memory zone entry may include an optional `documentation` dictionary:
+
+| Option Key | Value Type | Description |
+|:-:|:-:|:--|
+| `title` | string | _(Optional)_ A friendly display name for the memory zone. Falls back to the zone `name` when not provided. |
+| `description` | string | A short summary of the memory zone's purpose or usage. |
 
 The `GLOBAL` memory zone may be defined here by using the `GLOBAL` name. If defined, the `origin` value in the `general` settings is interpreted as an offset from the `GLOBAL` zone's start address. If not defined, a default `GLOBAL` zone is created.
 
@@ -224,20 +259,30 @@ The operand_set section is a dictionary, where the dictionary key is the name fo
 
 Each item listed in the `operand_sets` consists of a single element titled `operand_values`, which contains a dictionary that configures each of the operand variants in this operand set.
 
+Operand sets may include an optional `documentation` dictionary alongside `operand_values`:
+
+| Option Key | Value Type | Description |
+|:-:|:-:|:--|
+| `title` | string | _(Optional)_ A friendly display name for the operand set. Falls back to the operand set key when not provided. |
+| `category` | string | _(Optional)_ A grouping label (for example "Registers", "Addressing", "Literals") used to cluster operand sets within generated documentation. |
+| `description` | string | A short sentence summarizing the operand set's role. |
+| `operand_order` | array[string] | _(Optional)_ Ordered list of operand keys from `operand_values` that dictates how operands are presented in documentation. Defaults to the configuration order if omitted. |
+
 ## Operand Configuration Dictionary
 The operand configuration dictionary specifies the assembly behavior of a specific operand value. The key is the internal name of the operand value, and the value is a collection of configuration items:
 
 | Option Key | Value Type | Description |
 |:-:|:-:|:--|
 | `type` | string | Specifies one of the operand types and [operand addressing modes](./assembly-language-syntax#addressing-modes) supported by BespokeASM.  The allowed values are:<br><ul><li>`numeric` - The _Immediate_ addressing mode.  Creates a argument value set to this operand value.</li><li>`indirect_numeric` - The _Indirect_ addressing mode.</li><li>`deferred_numeric` - The _Deferred_ addressing mode.</li><li>`register` - The _Register_ addressing mode.</li><li>`indexed_register` - The _Indexed Register_ addressing mode.</li><li>`indirect_register` - The _Indirect Register_ addressing mode</li><li>`indirect_indexed_register` - The _Indirect Indexed Register_ addressing mode.</li><li>`enumeration` - The _Enumeration_ type operand. The byte code and/or argument value is set by a key-value lookup, where the key is the operand string value, and the value for that key is set by configuration.</li><li>`numeric_enumeration` - Similar to the `enumeration` operand type, but the key is a numeric value that can be set by a numeric expression resolved at compile time.</li><li>`numeric_bytecode` - An operand type where the a byte code value is set directly by this operand value, subject to configurable bounds.</li><li>`address` - An immediate operand that represents a valid address. This address can be validated against a specific memory zone, and can be optionally configured to only emit `N` least significant bits of the address value to support "fast" address operations like a "zero page" instruction.<li>`relative_address` - An immediate operand that emits the argument value of the difference between the operand's expression value and this instructions's address. Optionally can use curly brace notation `{...}`.</li><li>`empty` - Used to indicate byte code that should be emitted when no operand is present. This enables instructions that can have a variant behavior for a "no operand" case. This type of operand can only be used with operands configured under the `specific_operands` [Instruction Operands Configuration](#instruction-operands-configuration).</li></ul>|
-| `bytecode` | dictionary |  _(Optional)_ A dictionary that configures the byte code associated with this operand. If not present this operand will not generate any byte code. This dictionary contains the following keys:<br><ul><li>`value` - integer - The value of the byte code. Not used for `enumeration`, `numeric_enumeration`, and `numeric_bytecode` operand types, all of which define the byte code value through alternative means.</li><li>`size` - integer - The bit size of the byte code. The value will be masked to this bit size.</li><li>`byte_align` - Controls whether the byte code generated from this operand should be aligned to a byte boundary or not.</li><li>`position` - string - _(Optional)_ Describes where the byte code from the operand should be placed relative tot he base byte code of the instruction mnemonic. Valid values are `prefix` and `suffix`. If this option is not present, `suffix` is the default value used.</li><li>`min` - Only used with the `numeric_bytecode` operand type. Enforces a minimum value that the operand can generate into byte code.</li><li>`max` - Only used with the `numeric_bytecode` operand type. Enforces a maximum value that the operand can generate into byte code. </li><li>`value_dict` - Only used with the `enumeration` and `numeric_enumeration` operand types. Contains a dictionary that defines the mapping of the operand value to the byte code that should be generated for that operand value. `enumeration` operands types can use strings as the dictionary keys, while `numeric_enumeration` operand types must use integer as the keys.</li><li>`memory_zone` - When specified for the `address` operand type, the operand value will be check to ensure it is a valid address in the indicated memory zone. If not specified, the `GLOBAL` memory zone will be used for validation. An error will be generated is the indicated memory zone is not valid at the time of compilation.</li><li>`slice_lsb` - An optional boolean value for the `address` operand type that indicates whether only the least significant bits of the address value should be encoded in to the byte code. When true, the operand's `size` value will be used to indicate the number of least significant bits to be encoded. When false, the entire address value will be encoded into byte code. Defaults to `false` if not present.</li><li>`match_address_msb` - An optional boolean value for the `address` operand type that indicates whether the most significant bits of a sliced address value should match the most significant bits of the address when this operands instruction is at. Useful for ensuring a valid address for local or short jump type instructions. Can only be `true` if `slice_lsb` is also set to `true`.</li></ul>  |
+| `bytecode` | dictionary |  _(Optional)_ A dictionary that configures the byte code associated with this operand. If not present this operand will not generate any byte code. This dictionary contains the following keys:<br><ul><li>`value` - integer - The value of the byte code. Not used for `enumeration`, `numeric_enumeration`, and `numeric_bytecode` operand types, all of which define the byte code value through alternative means.</li><li>`size` - integer - The bit size of the byte code. The value will be masked to this bit size.</li><li>`word_align` - Controls whether the byte code generated from this operand should be aligned to a word boundary or not.</li><li>`position` - string - _(Optional)_ Describes where the byte code from the operand should be placed relative tot he base byte code of the instruction mnemonic. Valid values are `prefix` and `suffix`. If this option is not present, `suffix` is the default value used.</li><li>`min` - Only used with the `numeric_bytecode` operand type. Enforces a minimum value that the operand can generate into byte code.</li><li>`max` - Only used with the `numeric_bytecode` operand type. Enforces a maximum value that the operand can generate into byte code. </li><li>`value_dict` - Only used with the `enumeration` and `numeric_enumeration` operand types. Contains a dictionary that defines the mapping of the operand value to the byte code that should be generated for that operand value. `enumeration` operands types can use strings as the dictionary keys, while `numeric_enumeration` operand types must use integer as the keys.</li><li>`memory_zone` - When specified for the `address` operand type, the operand value will be check to ensure it is a valid address in the indicated memory zone. If not specified, the `GLOBAL` memory zone will be used for validation. An error will be generated is the indicated memory zone is not valid at the time of compilation.</li><li>`slice_lsb` - An optional boolean value for the `address` operand type that indicates whether only the least significant bits of the address value should be encoded in to the byte code. When true, the operand's `size` value will be used to indicate the number of least significant bits to be encoded. When false, the entire address value will be encoded into byte code. Defaults to `false` if not present.</li><li>`match_address_msb` - An optional boolean value for the `address` operand type that indicates whether the most significant bits of a sliced address value should match the most significant bits of the address when this operands instruction is at. Useful for ensuring a valid address for local or short jump type instructions. Can only be `true` if `slice_lsb` is also set to `true`.</li></ul>  |
 | `argument` | dictionary | Configures how the operand argument will be emitted into the machine code. Must be present for the `numeric`, `numeric_indirect`, `enumeration `, and `numeric_enumeration` operand types. Ignored for all other types.<br><br>The dictionary contains the following keys:<br><ul><li>`size` -  integer - The bit size for the operand argument. The emitted value will be masked to this bit size.</li><li>`word_align` - boolean - Indicates whether the argument value should be aligned to the next whole word, or can be packed immediately after the prior section's last bit.</li><li>`multi_word_endian` - string - _(Optional)_ The multi-word endianness that should be used for this argument. If not present, the multi-word endianness configured in the `general` section will be used.</li><li>`intra_word_endian` - string - _(Optional)_ The intra-word endianness that should be used for this argument. If not present, the intra-word endianness configured in the `general` section will be used.</li><li>`valid_address` - boolean -  _(Optional)_ Indicates whether the argument value should be enforced to be within the range defined by the `GLOBAL` memory zone. Defaults to `false` if this option is not present. Only used with the `numeric`, `indirect_numeric`, `deferred_numeric`, and `relative_address` operand types.</li><li>`value_dict` - Only used with and required for the `enumeration` and `numeric_enumeration` operand types. Contains a dictionary that defines the mapping of the operand value to the byte code that should be generated for that operand value. `enumeration` operands types can use strings as the dictionary keys, while `numeric_enumeration` operand types must use integer as the keys.</li><br>
 | `register` | string | The assembly code representation of the register value to be used for this operand. Must be one of the register values listed in the `registers` list of the `general` section. Must be present for the `register`, `register_indirect`, and `indirect_indexed_register` operand types, ignore for all other operand types. |
-| `offset` | dictionary | Configures the offset value that is optional for the `indirect_register` operand type. Ignored for all other types. If not present, then no offset is enabled, and no argument value will be emitted in the machine code. If `offset` values are enabled, this operand will generate an argument value in the machine code equal to the offset value specified in the assembly code. The compiler will still permit not specifying an offset for a `indirect_register` instruction configured to enabled offsets. In this case, the offset of zero is implied and will be emitted as the argument value.<br><br>The dictionary contains the following keys:<br><ul><li>`size` -  integer - The bit size for the operand offset. The emitted value will be masked to this bit size.</li><li>`byte_align` - boolean - Indicates whether the offset value should be aligned to the next whole byte, or can be packed immediately after the prior section's last bit.</li><li>`max` - integer - The maximum value allow for the offset.</li><li>`min` - integer - The minimum value allowed for the offset.</li><li>`endian` - string - _(Optional)_ The endianness that should be used for this offset. If not present, the default endianness configured in the `general` section will be used.</li></ul><br>|
+| `offset` | dictionary | Configures the offset value that is optional for the `indirect_register` operand type. Ignored for all other types. If not present, then no offset is enabled, and no argument value will be emitted in the machine code. If `offset` values are enabled, this operand will generate an argument value in the machine code equal to the offset value specified in the assembly code. The compiler will still permit not specifying an offset for a `indirect_register` instruction configured to enabled offsets. In this case, the offset of zero is implied and will be emitted as the argument value.<br><br>The dictionary contains the following keys:<br><ul><li>`size` -  integer - The bit size for the operand offset. The emitted value will be masked to this bit size.</li><li>`word_align` - boolean - Indicates whether the offset value should be aligned to the next whole word, or can be packed immediately after the prior section's last bit.</li><li>`max` - integer - The maximum value allow for the offset.</li><li>`min` - integer - The minimum value allowed for the offset.</li><li>`endian` - string - _(Optional)_ The endianness that should be used for this offset. If not present, the default endianness configured in the `general` section will be used.</li></ul><br>|
 | `index_operands` | dictionary | Configures the allowed offset operands for the `indexed_register ` and `indirect_indexed_register` operand types. Contains a dictionary, where the key is an internal name for each offset operand option, and the value is an operand configuration formatted the same as described in this table. When compiling, **BespokeASM** will attempt to match one operand listed in `index_operands`. </br></br>Note that the byte code of the matched index operand will be appended to this operand's configured byte code to form the overall byte code for this operand. If the matched index operand generates an argument, that will be appended to this operand's arguments, if any.|
 | `use_curly_braces` | boolean | _(Optional)_ Used only with the `relative_address` operand type. Determines whether the assembly notation for this operand should use curly braces `{..}` around the expression that indicates the target address. Defaults to `FALSE` if not present. |
 |`offset_from_instruction_end` | boolean | _(Optional)_ Used only with the `relative_address` operand type. Indicates whether the relative offset to be calculated should be calculated from the program counter value at the ned of the instruction (`TRUE`) or the program counter value at the beginning of the instruction (`FALSE`). Defaults to `FALSE` (beginning of instruction) if not present. |
 |`decorator` | dictionary | _(Optional)_ Indicates whether this operand requires a [decorator](./Assembly-Language-Syntax#decorators) in order to match. Only supported by the `register`, `indirect_register`, and `indirect_indexed_register` operand types. The decorator configuration dictionary requires two keys:</br><ul><li>`type` - string - indicates what decorator is being configured. Supported values are:<ul><li>`plus` - the `+` symbol</li><li>`plus_plus` - the `++` symbol</li><li>`minus` - the `-` symbol</li><li>`minus_minus` - the `--` symbol</li><li>`exclamation` - the `!` symbol</li><li>`at` - the `@` symbol</li></ul><li>`is_prefix` - boolean - _(Optional)_ A boolean value indicating whether the decorator is a prefix (`true`) or a postfix (`false`). Defaults to a postfix (`false`) if not present.</li></ul>|
+| `documentation` | dictionary | _(Optional)_ Provides documentation for this operand. Contains:<br><ul><li>`title` - _Optional_ A friendly display name for the operand (falls back to the operand key).</li><li>`syntax_example` - _Optional_ A literal example of how the operand should appear in assembly syntax.</li><li>`mode` - A short string representing the addressing mode (keyed from `general.documentation.addressing_modes`).</li><li>`description` - A short description of the operand.</li></ul> |
 
 _Note: This configuration dictionary is used both by Operand Set configuration and by specific operands in other sections._
 
@@ -250,6 +295,9 @@ The `instructions` section defines supported instruction mnemonics. Each instruc
 | `bytecode` | dictionary | A dictionary that describes the base byte code for this instruction that should be emitted to indicate the instruction. The key and values that must be present are:<p></p><ul><li>`value` - The value of the byte code</li><li>`size` - The bit size of the byte code. The value will be masked to this bit size.</li><li>`endian` - _(Optional)_ The endian of the instruction prefix byte code. Useful only if the instruction byte code bits size is greater than 8. Defaults to the `general` endian setting.</li><li>`suffix` - _(Optional)_ Defines a byte code fragment that will be appended to the byte code built by the base byte code augmented by operand sourced byte code fragments. This Is itself a dictionary that contains the `value` and `size` keys with similar meaning, but scoped to the suffix alone. A suffix is only created if this configuration is set.</li></ul>This base byte code can be augmented by instruction operands in order to form the finalized byte code for the overall instruction.  |
 | `operands` | dictionary | A dictionary that configures the set of operands that are allowed for this instruction mnemonic. The key and values that are used in this dictionary are described in the table below. If not present, then the instruction mnemonic is assumed to have no operands. |
 | `variants`| list | *(Optional)* This options allows the specification of one or more alternative configurations for the mnemonic. This is useful when a different instruction byte code prefix should be emitted for a certain operand signature. The value of this key is a list, and each list element is another instruction configuration with `bytecode` and `operands` as specified above. Variant configurations are processed if the operands do not match the main configurations, and then each variant configuration is processed in order present in the list, using the first match found to generate the byte code. |
+| `documentation` | dictionary | _(Optional)_ Provides documentation for the instruction. Contains:<br><ul><li>`category` - Instruction category label used to group documentation.</li><li>`title` - Short title or summary.</li><li>`description` - _Optional_ Detailed description (Markdown allowed).</li><li>`modifies` - _Optional_ Array of modification entries. Each entry is a dictionary witht eh following keys:<ul><li>exactly one of `register`, `memory`, or `flag`, followed by the value/location that is being modified. For `register`, use key entries from the `general.registers` section, and `flag` should use entries from the `general.flags` section.</li><li>`description` - a short description of the change being made.</li></ul></li><li>`examples` - _Optional_ Array of instruction usage examples. Each example is a dictionary with `title`, optional `description` (Markdown allowed), and `code` containing the assembly snippet.</li></ul> |
+
+Instruction variants may also include their own `documentation` block. Variant-level documentation uses the same schema as the top-level instruction documentation and applies only to that operand signature.
 
 #### Instruction Aliases
 
@@ -295,7 +343,14 @@ Then, the macro instruction `mov2 [addr1],[addr2]` can be defined such that it e
 **BespokeASM** enables the ability for instruction macros to be defined in the ISA configuration file. Once defined, the macro mnemonic can be used in the assembly code identically to native instruction mnemonics, with the only noticeable difference being that instruction macros generate more byte code than native instructions. What **BespokeASM** does here is essentially run a pre-assembler that expand a macro instruction  into desired set of replacement instruction lines through a string parsing and replacement process. Then the constructed instruction lines are assembled with all the other instruction lines from the assembly code to generate the machine code.
 
 #### Defining Instruction Macros
-Macros are defined in the `macros` section of the configuration file. The section is structured similar to the `instructions` section in that the section is a dictionary where the keys are the mnemonic of the macro and the value is a list of distinct configurations for that macro. A macro configuration list is a list of dictionaries. Each dictionary has two elements, `operands` and `instructions`.
+Macros are defined in the `macros` section of the configuration file. The section is structured similar to the `instructions` section in that the section is a dictionary where the keys are the mnemonic of the macro. Any given macro is defined by a mnemonic, which is used as a key in this section, and a list of one or more configurations, with each configuration allowing for a varying set of operands and corresponding instructions. Each macro entry can be expressed in one of two ways:
+
+1. **Legacy (list) form** - the macro mnemonic maps directly to a list of distinct configurations for that macro. This list is implied to be the `variant` list in the **Dictionary Form** below. All others keys described in the **Dictionary Form** will be set to tyhe default values.
+2. **Dictionary form** - the macro mnemonic maps to a dictionary that contains a `variants` key. The value of `variants` is the same list of configurations used in the legacy form. This form allows room for additional macro metadata while keeping the variant definition unchanged.
+
+Either form can be used when defining any given macro within a single configuration file. Regardless of the form used for a macro, the list of configurations for a macro is a list of dictionaries. Each dictionary has two elements, `operands` and `instructions`.
+
+When using the dictionary form, a macro may include a `documentation` block alongside `variants`. The documentation schema matches instruction documentation (`category`, `title`, `description`, `modifies`, `examples`). Each entry in the `variants` list may also include its own `documentation` block with the same fields. The legacy list form does not support macro-level documentation because it has no place for a `documentation` key.
 
 The `operands` section is configured the same as [the `operands` section for instructions](#instruction-operands-configuration) is configured, however it is worth noting that since no byte code is emitted directly from a macro, any configuration provided for a macro's operand's byte code is ignored. The goal of the `operand` section for a macro is simply to define what the allowed types of operands are for a specific macro configurations.
 
@@ -323,28 +378,29 @@ The specific value emitted by each macro token depends on the operand type that 
 See the table in the original documentation for details on what each token emits for each operand type.
 
 ##### Example Macro Definition
-To illustrate how to configure an macro, the the following is a nominal configuration for the `mov2` example discussed above:
+To illustrate how to configure a macro, the following shows the dictionary form for the `mov2` example discussed above (remove the `variants` wrapper to use the legacy list form):
 ```yaml
 macros:
   mov2:
-    - operands:
-        count: 2
-        specific_operands:
-          indirect_indirect:
-            list:
-              iaddr1:
-                type: indirect_numeric
-                argument:
-                  size: 16
-                  byte_align: true
-              iaddr2:
-                type: indirect_numeric
-                argument:
-                  size: 16
-                  byte_align: true
-      instructions:
-        - "mov [@ARG(0)],[@ARG(1)]"
-        - "mov [@ARG(0)+1],[@ARG(1)+1]"
+    variants:
+      - operands:
+          count: 2
+          specific_operands:
+            indirect_indirect:
+              list:
+                iaddr1:
+                  type: indirect_numeric
+                  argument:
+                    size: 16
+                    byte_align: true
+                iaddr2:
+                  type: indirect_numeric
+                  argument:
+                    size: 16
+                    byte_align: true
+        instructions:
+          - "mov [@ARG(0)],[@ARG(1)]"
+          - "mov [@ARG(0)+1],[@ARG(1)+1]"
 ```
 
 ##### Macro Considerations and Limitations
@@ -353,6 +409,5 @@ macros:
 
 # Examples
 
-Example configuration files can be found in [the `examples` directory of the **BespokeASM** repository](https://github.com/michaelkamprath/bespokeasm/tree/main/examples). 
-
-
+Example configuration files can be found in [the `examples` directory of the **BespokeASM** repository](https://github.com/michaelkamprath/bespokeasm/tree/main/examples).
+    

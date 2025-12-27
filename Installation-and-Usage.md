@@ -3,14 +3,34 @@
 
 # Installation
 
-To install, clone this repository and install using `pip`.
+## Standalone binary (PyInstaller build)
+
+- Download the platform file from the GitHub Releases page (e.g., `bespokeasm-<version>-linux-x86_64`, `bespokeasm-<version>-macos-arm64`, `bespokeasm-<version>-macos-x86_64`, or `bespokeasm-<version>-windows-x86_64.exe`).
+- On Linux/macOS, make it executable: `chmod +x bespokeasm-<version>-<platform>-<arch>`.
+- Run directly, no Python needed: `./bespokeasm-<version>-<platform>-<arch> -c <config.yaml> <source.asm> -n -p`.
+- To use the `bespokeasm` command on your PATH:
+  - Linux/macOS: rename or symlink to `bespokeasm` in a PATH dir, e.g., `ln -sf /path/to/bespokeasm-<version>-macos-arm64 /usr/local/bin/bespokeasm`.
+  - Windows: rename to `bespokeasm.exe` or place it in a folder on PATH.
+- Upgrades: download the new platform binary and replace the existing file (or update the symlink). Re-run `chmod +x` on Linux/macOS if needed.
+
+## pipx (isolated install using a wheel)
+
+- **Prerequisite**: Python 3.11+ with `pipx` installed. If needed: `python3 -m pip install --user pipx` then `python3 -m pipx ensurepath` (restart shell).
+- Download the wheel from GitHub Releases (e.g., `bespokeasm-<version>-py3-none-any.whl`).
+- Install: `pipx install ./bespokeasm-<version>-py3-none-any.whl`.
+- Use the CLI from anywhere: `bespokeasm -c <config.yaml> <source.asm> -n -p`.
+- Upgrade by reinstalling the newer wheel; remove with `pipx uninstall bespokeasm`.
+
+## Install from source (venv recommended)
+
+- Clone and install with pip:
 
 ```sh
 git clone git@github.com:michaelkamprath/bespokeasm.git
 pip install ./bespokeasm/
 ```
 
-Preferably, you use a `python` virtual environment to install **BespokeASM** into. For example:
+- Or in a virtual environment:
 
 ```sh
 git clone git@github.com:michaelkamprath/bespokeasm.git
@@ -18,8 +38,44 @@ cd bespokeasm
 python3 -m venv .venv/bespokeasm
 source .venv/bespokeasm/bin/activate
 pip install .
-bespokeasm —version
+bespokeasm --version
 ```
+
+Be sure to activate the virtual environment whenever you want to use BespokeASM.
+
+### For development (building wheels/binaries)
+
+Install the dev extras in your venv:
+
+```sh
+pip install ".[dev]"
+```
+
+## Shell tab completion
+
+`bespokeasm` ships a helper to install tab completions for bash, zsh, and fish. Use it with the exact command name you run (a symlink on your PATH is best).
+
+### Quick install
+```sh
+bespokeasm install-completion --shell <bash|zsh|fish> --prog-name bespokeasm
+```
+- If you omit `--shell`, the command tries to detect your shell.
+- `--prog-name` defaults to the executable name being run; set it explicitly if you use a symlink such as `bespokeasm`.
+
+### Where files are written (defaults)
+- bash: `~/.local/share/bash-completion/completions/<prog-name>`
+- zsh: `~/.zfunc/_<prog-name>`
+- fish: `~/.config/fish/completions/<prog-name>.fish`
+
+### Make it persistent
+- **bash**: ensure `bash-completion` is installed; restart your shell or run `source ~/.local/share/bash-completion/completions/<prog-name>`.
+- **zsh**: add these lines to `~/.zshrc`, then start a new shell (or run the last two lines now). If you reinstall completions later, delete `~/.zcompdump` and re-run `compinit`.
+  ```zsh
+  fpath=(~/.zfunc $fpath)
+  autoload -U compinit
+  compinit
+  ```
+- **fish**: completions in `~/.config/fish/completions/` are auto-loaded; restart fish if needed.
 
 # Usage
 
@@ -28,10 +84,10 @@ bespokeasm —version
 | Command | Description | Config File Environment Variable |
 |---------|-------------|-------------------------------|
 | `compile` (default) | Compile an assembly file into bytecode | BESPOKEASM_COMPILE_CONFIG_FILE |
-| `update-config` | Update an ISA configuration file to the latest format | - |
 | `generate-extension vscode` | Generate a VSCode language syntax highlighting extension | - |
 | `generate-extension sublime` | Generate a Sublime Text language syntax highlighting extension | - |
 | `generate-extension vim` | Generate Vim syntax highlighting (syntax + ftdetect) | - |
+| `docs` | Generate Markdown documentation of instruction set | - |
 
 ---
 
@@ -48,7 +104,7 @@ or, equivalently:
 bespokeasm -c isa-config.json awesome-code.asm
 ```
 
-The 'compile' command is the default, so you do not need to specify it explicitly. Other commands (such as 'update-config' and 'generate-extension') still require their explicit subcommand.
+The 'compile' command is the default, so you do not need to specify it explicitly. Other commands (such as 'generate-extension') still require their explicit subcommand.
 
 Supported options to the `compile` command are:
 * `--config-file`/`-c` - File path to the JSON or YAML instruction set architecture configuration file. **Required.** Can also be set with the `BESPOKEASM_COMPILE_CONFIG_FILE` environment variable.
@@ -64,21 +120,24 @@ Supported options to the `compile` command are:
 * `--include-path`/`-I` - Include a specific directory in the search path for `#include` files in addition to the default search directory (the containing directory of the target assembly file). **Can be specified multiple times.**
 * `--macro-symbol`/`-D` - A preprocessor macro symbol definition. Can either be just the symbol name, in which case the value of an empty string is assumed, or a `<symbol-name>=<macro-value>` formatted definition. **Can be specified multiple times.** Not suitable for complex macro definitions; these should be done in code.
 
----
+## Generating ISA Documentation
 
-## Updating ISA Configuration Files
-
-You can update an existing instruction set architecture (ISA) configuration file to the latest format using:
+You can generate a Markdown documentation file from an ISA configuration using:
 
 ```
-bespokeasm update-config -c <config-file> [-o <output-file>]
+bespokeasm docs -c <config-file> [-o <output-file>]
 ```
 
 **Options:**
-* `--config-file`/`-c` (required): Path to the YAML or JSON configuration file to update. Can also be set with the `BESPOKEASM_UPDATE_CONFIG_CONFIG_FILE` environment variable.
-* `--output-file`/`-o`: Path to write the updated configuration file. If omitted, the updated configuration is printed to stdout.
+* `--config-file`/`-c` (required): Path to the YAML or JSON ISA configuration file.
+* `--output-file`/`-o`: Path to write the generated Markdown file. If omitted, the output file is created next to the config file with the same base name and a `.md` extension.
+* `--verbose`/`-v`: Verbose output. Can be repeated for higher levels of verbosity.
 
-If the configuration file is already up to date, a message will be printed and no output will be written. If changes are made, the updated configuration will be written to the specified output file or to stdout.
+Example:
+
+```
+bespokeasm docs -c examples/slu4-minimal-cpu/slu4-minimal-cpu.yaml
+```
 
 ---
 
@@ -146,4 +205,3 @@ cd /path/to/bespokeasm/repository
 pipenv sync --dev
 pre-commit install
 ```
-
