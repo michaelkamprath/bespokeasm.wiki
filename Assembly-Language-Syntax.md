@@ -459,6 +459,8 @@ Additional assembly files other than the target file indicated in the command in
 ```
 Where `filename.asm` is the name of the file desired to be included. BespokeASM will search the include directories to find a file with the indicated filename. The include directory list includes the directory that contains the target file identified on command invocation, and any additional include directories identified by arguments to the command invocation.
 
+Include paths may include relative directories (e.g. `common/serial.asm`) and the POSIX path segments `.` and `..`. Resolution is performed relative to the file containing the `#include` first; if the file is not found there, the configured include directories are searched.
+
 When an assembly file is included by this directive, it is functionally equivalent to the the contents of the included file be present where the `#include` directive is. If `.org` directives are used in the included file, care should be taken such that the address of instructions do not collide between source files. BespokeASM will error if it detects that two or more instructions occupy the same address.
 
 The `#include` directive is affected by [conditional compilation](#compilation-control). If the `#include` directive appears inside an inactive conditional block (e.g., within `#if 0` ... `#endif`), the file will not be included.
