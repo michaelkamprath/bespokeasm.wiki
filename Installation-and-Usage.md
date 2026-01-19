@@ -172,6 +172,34 @@ Note that in Visual Studio Code, only one extension will be used to configure a 
 
 The Visual Studio extension includes a color theme titled "BespokeASM Color Theme" that is tuned for the BespokeASM syntax highlighting. Visual Studio does not have the ability to assign a specific color scheme to specific code languages, however, [this Visual Studio extension](https://marketplace.visualstudio.com/items?itemName=jsaulou.theme-by-language) does enable this sort of feature.
 
+#### Hover documentation
+The generated extension provides hover popups for instruction mnemonics/macros and for label/constant references. Hovering a mnemonic shows the ISA documentation, and hovering a label/constant shows where it was defined (including definitions pulled in via `#include`). Label/constant hovers also include a "Go to definition" link.
+
+#### Hover settings (VS Code)
+Hover settings are scoped by language ID and can be set in `settings.json` (or via the Settings UI by searching for "BespokeASM"). The keys are generated as `bespokeasm.<language-id>.*` where `<language-id>` is the language id from the generated extension.
+
+Example `settings.json`:
+
+```json
+{
+  "bespokeasm.<language-id>.hover.mnemonics": true,
+  "bespokeasm.<language-id>.hover.labels": true,
+  "bespokeasm.<language-id>.hover.constants": true
+}
+```
+
+You can also override these per-language using VS Code language-specific settings:
+
+```json
+{
+  "[<language-id>]": {
+    "bespokeasm.<language-id>.hover.mnemonics": false,
+    "bespokeasm.<language-id>.hover.labels": true,
+    "bespokeasm.<language-id>.hover.constants": true
+  }
+}
+```
+
 ### Sublime Text
 Once generated, move the `.sublime-package` file to the `Installed Packages` directory of the Sublime Text application settings directory. On MacOS, this can be found at `~/Library/Application Support/Sublime Text/Installed Packages`. Of course, this directory can also be used for the `-d` option in the `generate-extension` command. Sublime Text must be restarted for the installed `.sublime-package` file to take effect.
 
@@ -181,13 +209,34 @@ The generated `.sublime-package` file includes a color scheme tuned for the Besp
 ```
 Where `your-language-name` is the language name you configured in the instruction set configuration file used to generate the relevant `.sublime-package` file.
 
+#### Hover documentation
+The generated package provides hover popups for instruction mnemonics/macros and for label/constant references. Hovering a mnemonic shows the ISA documentation, and hovering a label/constant shows where it was defined (including definitions pulled in via `#include`). Label/constant hovers include a "Go to definition" link that jumps to the definition.
+
+#### Hover settings (Sublime Text)
+Hover settings live in the package settings file (the package name matches your language name). You can edit it via **Preferences -> Package Settings -> <your-language-name> -> Settings**, or directly in `Packages/User/<your-language-name>.sublime-settings`.
+
+```json
+{
+  "hover": {
+    "mnemonics": true,
+    "labels": true,
+    "constants": true,
+    "max_width": 0
+  }
+}
+```
+
+Notes:
+- `max_width` is the hover popup width in pixels. Use `0` to auto-size based on your editor viewport.
+- You can override settings per-view or per-syntax by adding view settings keys such as `"bespokeasm.hover.mnemonics"` or `"bespokeasm.hover.max_width"` in **Preferences: Settings - Syntax Specific**.
+
 ### Vim
 The Vim generator creates two files under your Vim configuration directory (default `~/.vim/`):
 - `syntax/<language-id>.vim`: syntax highlight groups and colors
 - `ftdetect/<language-id>.vim`: filetype detection for your chosen code extension (e.g., `*.asm`)
 
 Notes:
-- The Vim filetype is derived from your ISA name as `<isa-name>-assembly`, lowercased with dashes removed (e.g., `bespokeasm-test-assembly` → `bespokeasmtestassembly`).
+- The Vim filetype is derived from your ISA name as `<isa-name>-assembly`, lowercased with dashes removed (e.g., `bespokeasm-test-assembly` -> `bespokeasmtestassembly`).
 - After generation, restart Vim or reload your configuration. If using Neovim, the same files work in `~/.config/nvim/`.
 - This generator focuses on syntax highlighting and filetype detection; it does not install snippets or language configuration.
 
