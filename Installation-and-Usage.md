@@ -117,6 +117,7 @@ Supported options to the `compile` command are:
 * `--pretty-print-format`/`-t` - Indicates the format that should be used when pretty printing. Must be one of: `hex`, `intel_hex`, `minhex`, or `listing`. Defaults to `listing` if this option is not present.
 * `--pretty-print-output` - If pretty-print is enabled, this specifies the output file. Defaults to `stdout`.
 * `--verbose`/`-v` - Verbose output. Can be repeated for higher levels of verbosity, for example, `-vvv` will have a more verbose output than `-v`.
+* `--warnings-as-errors`/`-W` - Treat warnings as errors and stop compilation. This only affects user-code warnings, not ISA configuration deprecation warnings.
 * `--include-path`/`-I` - Include a specific directory in the search path for `#include` files in addition to the default search directory (the containing directory of the target assembly file). **Can be specified multiple times.**
 * `--macro-symbol`/`-D` - A preprocessor macro symbol definition. Can either be just the symbol name, in which case the value of an empty string is assumed, or a `<symbol-name>=<macro-value>` formatted definition. **Can be specified multiple times.** Not suitable for complex macro definitions; these should be done in code.
 
@@ -157,6 +158,7 @@ Where `editor-key` is one of:
 Supported options for the `generate-extension` command are:
 * `--config-file`/`-c` - File path to the JSON or YAML instruction set architecture configuration file. **Required.**
 * `--verbose`/`-v` - Verbose output. Can be repeated for higher levels of verbosity, for example, `-vvv` will have a more verbose output than `-v`.
+* `--warnings-as-errors`/`-W` - Treat warnings as errors and stop generating the extension. This only affects user-code warnings, not ISA configuration deprecation warnings.
 * `--editor-config-dir`/`-d` - The directory where the editor's configuration and extensions are installed. Defaults:
   * `vscode`: `~/.vscode/` - For Cursor, this should be set to `~/.cursor/`
   * `sublime`: `~/`
