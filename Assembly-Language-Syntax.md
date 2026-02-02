@@ -359,6 +359,7 @@ The data directives have several forms, each indicating how much data is being d
 | `.2byte` | 2 bytes | Variable | Default |
 | `.4byte` | 4 bytes | Variable | Default |
 | `.8byte` | 8 bytes | Variable | Default |
+| `.16byte` | 16 bytes | Variable | Default |
 | `.cstr` | 1 byte | Variable | N/A |
 | `.asciiz` | 1 byte | Variable | N/A |
 
