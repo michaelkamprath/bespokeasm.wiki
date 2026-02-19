@@ -201,6 +201,8 @@ Compiler constants for numerical values can be defined for use in the instructio
 
 Each constant entry may include an optional `documentation` dictionary:
 
+These documentation fields are also used by generated VS Code and Sublime Text hovers when referencing predefined constants.
+
 | Option Key | Value Type | Description |
 |:-:|:-:|:--|
 | `type` | string | The constant type. Allowed values are `subroutine`, `variable`, or `address`. |
@@ -219,6 +221,8 @@ Predefined data blocks can be used to reserve sections of memory for hardware fe
 
 Each data block entry may include an optional `documentation` dictionary:
 
+These documentation fields are also used by generated VS Code and Sublime Text hovers when referencing predefined data labels.
+
 | Option Key | Value Type | Description |
 |:-:|:-:|:--|
 | `description` | string | A short summary of the data block's meaning or usage. |
@@ -233,6 +237,8 @@ A predefined memory zone can be defined in the `predefined` section under `memor
 |`end`| integer | The end address of the memory zone. |
 
 Each memory zone entry may include an optional `documentation` dictionary:
+
+These documentation fields are also used by generated VS Code and Sublime Text hovers when referencing predefined memory zone labels.
 
 | Option Key | Value Type | Description |
 |:-:|:-:|:--|

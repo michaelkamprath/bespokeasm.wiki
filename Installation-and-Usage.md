@@ -175,7 +175,7 @@ Note that in Visual Studio Code, only one extension will be used to configure a 
 The Visual Studio extension includes a color theme titled "BespokeASM Color Theme" that is tuned for the BespokeASM syntax highlighting. Visual Studio does not have the ability to assign a specific color scheme to specific code languages, however, [this Visual Studio extension](https://marketplace.visualstudio.com/items?itemName=jsaulou.theme-by-language) does enable this sort of feature.
 
 #### Hover documentation
-The generated extension provides hover popups for instruction mnemonics/macros and for label/constant references. Hovering a mnemonic shows the ISA documentation, and hovering a label/constant shows where it was defined (including definitions pulled in via `#include`). Label/constant hovers also include a "Go to definition" link.
+The generated extension provides hover popups for instruction mnemonics/macros and for label/constant references. Hovering a mnemonic shows the ISA documentation. Hovering a source-defined label/constant shows where it was defined (including definitions pulled in via `#include`) and includes a "Go to definition" link. If a referenced predefined constant/data label/memory zone has documentation in the ISA config, the hover shows that predefined documentation.
 
 #### Hover settings (VS Code)
 Hover settings are scoped by language ID and can be set in `settings.json` (or via the Settings UI by searching for "BespokeASM"). The keys are generated as `bespokeasm.<language-id>.*` where `<language-id>` is the language id from the generated extension.
@@ -212,7 +212,7 @@ The generated `.sublime-package` file includes a color scheme tuned for the Besp
 Where `your-language-name` is the language name you configured in the instruction set configuration file used to generate the relevant `.sublime-package` file.
 
 #### Hover documentation
-The generated package provides hover popups for instruction mnemonics/macros and for label/constant references. Hovering a mnemonic shows the ISA documentation, and hovering a label/constant shows where it was defined (including definitions pulled in via `#include`). Label/constant hovers include a "Go to definition" link that jumps to the definition.
+The generated package provides hover popups for instruction mnemonics/macros and for label/constant references. Hovering a mnemonic shows the ISA documentation. Hovering a source-defined label/constant shows where it was defined (including definitions pulled in via `#include`) and includes a "Go to definition" link. If a referenced predefined constant/data label/memory zone has documentation in the ISA config, the hover shows that predefined documentation.
 
 #### Hover settings (Sublime Text)
 Hover settings live in the package settings file (the package name matches your language name). You can edit it via **Preferences -> Package Settings -> <your-language-name> -> Settings**, or directly in `Packages/User/<your-language-name>.sublime-settings`.
