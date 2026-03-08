@@ -93,6 +93,60 @@ Constants may be assigned either numeric literals or any numeric expression reso
 #### Register Labels
 A register label is defined in the [instruction set configuration file](./Instruction-Set-Configuration-File). It represents hardware registers in instruction operands. Address and constant labels cannot use a string declared as a register label.
 
+#### Operand Labels
+An operand label defines a label on the emitted argument bytes of an instruction operand. The operand label syntax is `@name:` and it must be attached to the operand expression. This label is useful for self-modifying code, enabling code elsewhere to be able to modefy the operand value and a given instruction operates on.
+
+Supported operand types for operand labels are:
+* `numeric`
+* `indirect_numeric`
+* `deferred_numeric`
+* `address`
+* `relative_address`
+
+Operand label placement must match the operand syntax:
+```asm
+; numeric / address / relative_address (non-curly form)
+MNEMONIC @label: expr
+
+; indirect_numeric
+MNEMONIC [@label: expr]
+
+; deferred_numeric
+MNEMONIC [[@label: expr]]
+
+; relative_address (curly form when configured)
+MNEMONIC {@label: expr}
+```
+
+For the `:` separator, both `@lbl:expr` and `@lbl: expr` are accepted. That is, the white space between the colon `:` and the operand value is optional.
+
+Operand-label semantics:
+* The operand label points to the first emitted word/byte position of that operand's encoded argument bytes.
+* For `indirect_numeric` and `deferred_numeric`, the label points to the encoded pointer value bytes (not runtime dereferenced data).
+* For `relative_address`, the label points to encoded relative offset bytes (not an absolute target address).
+* Operand labels follow the same scope rules as other labels, including prefix behavior for local (`.`), file (`_`), and named-scope prefixes.
+* Duplicate labels follow the same duplicate-label error behavior as other labels.
+
+Rules and constraints:
+* Exactly one operand label is allowed per operand.
+* Multiple operand labels are allowed in one instruction only when each label is on a different operand.
+* Operand label annotation and operand expression must be on the same physical source line.
+* Operand labels are invalid on operand types other than `numeric`, `indirect_numeric`, `deferred_numeric`, `address`, and `relative_address`.
+* Operand labels are not supported in instruction macros, either in macro definitions or in macro invocations.
+* Operand labels are invalid on operands that emit no argument bytes.
+* Operand labels are invalid when the annotated argument bytes are not word-aligned or are not word-full.
+* Operand values are still required; operand labels annotate emitted argument bytes and do not infer values.
+* Label addresses follow final emitted argument order, including `reverse_argument_order` behavior.
+
+Examples:
+```asm
+; Wrapped operand example (indirect_numeric)
+LDA [@ptr_arg: table_base + 2]
+
+; Multi-operand example (one label per operand)
+MOV @dst_arg: target_addr, [@src_ptr: source_addr]
+```
+
 ### Label Scope
 Both address labels and constant labels can be defined to be applicable only in a given scope. A scope defines to what extent a label is visible and usable by other lines of code. The allowed scopes are:
 

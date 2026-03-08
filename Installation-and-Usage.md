@@ -176,6 +176,8 @@ The Visual Studio extension includes a color theme titled "BespokeASM Color Them
 
 #### Hover documentation
 The generated extension provides hover popups for instruction mnemonics/macros and for label/constant references. Hovering a mnemonic shows the ISA documentation. Hovering a source-defined label/constant shows where it was defined (including definitions pulled in via `#include`) and includes a "Go to definition" link. If a referenced predefined constant/data label/memory zone has documentation in the ISA config, the hover shows that predefined documentation.
+For labels, this includes both standard `label:` definitions and operand-label definitions written as `@name: expr` in supported operands.
+Instruction macros do not support operand labels, so this label-hover behavior does not apply to macro definition operands or macro invocation operands.
 
 #### Hover settings (VS Code)
 Hover settings are scoped by language ID and can be set in `settings.json` (or via the Settings UI by searching for "BespokeASM"). The keys are generated as `bespokeasm.<language-id>.*` where `<language-id>` is the language id from the generated extension.
@@ -213,6 +215,8 @@ Where `your-language-name` is the language name you configured in the instructio
 
 #### Hover documentation
 The generated package provides hover popups for instruction mnemonics/macros and for label/constant references. Hovering a mnemonic shows the ISA documentation. Hovering a source-defined label/constant shows where it was defined (including definitions pulled in via `#include`) and includes a "Go to definition" link. If a referenced predefined constant/data label/memory zone has documentation in the ISA config, the hover shows that predefined documentation.
+For labels, this includes both standard `label:` definitions and operand-label definitions written as `@name: expr` in supported operands.
+Instruction macros do not support operand labels, so this label-hover behavior does not apply to macro definition operands or macro invocation operands.
 
 #### Hover settings (Sublime Text)
 Hover settings live in the package settings file (the package name matches your language name). You can edit it via **Preferences -> Package Settings -> <your-language-name> -> Settings**, or directly in `Packages/User/<your-language-name>.sublime-settings`.
