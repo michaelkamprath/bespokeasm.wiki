@@ -118,7 +118,7 @@ MNEMONIC [[@label: expr]]
 MNEMONIC {@label: expr}
 ```
 
-For the `:` separator, both `@lbl:expr` and `@lbl: expr` are accepted. That is, the white space between the colon `:` and the operand value is optional.
+For the `:` separator, both `@lbl:expr` and `@lbl: expr` are accepted. Whitespace is optional between the colon `:` and the operand value, but not allowed between the operand-label name and the colon (for example, `@lbl : expr` is invalid).
 
 Operand-label semantics:
 * The operand label points to the first emitted word/byte position of that operand's encoded argument bytes.
