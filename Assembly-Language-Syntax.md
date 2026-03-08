@@ -417,11 +417,11 @@ The data directives have several forms, each indicating how much data is being d
 | `.cstr` | 1 byte | Variable | N/A |
 | `.asciiz` | 1 byte | Variable | N/A |
 
-The syntax of usage is simply the directive followed the a data values to be written. More than one value can be provided by a comma separated list of values or labels/constants. The value assembled into the byte code will be masked by the data value size of the directive.
+The syntax of usage is simply the directive followed the a data values to be written. More than one value can be provided by a comma separated list of values or labels/constants. For `.byte`, list items may be a mix of numeric expressions and quoted strings on the same line. The value assembled into the byte code will be masked by the data value size of the directive.
 
-The `.byte`, `.cstr`, and `.asciiz` directives can be used to define character strings delineated by a `"` or `'`. Quotes and apostrophes within the quoted string should be escaped. The data values generated will be the ASCII values for each character in the string. Python-style character escapes (e.g., `\t`, `\n`, `\x21`) can be used. The `.cstr` and `.asciiz` directives can be used only with strings and will appends a configurable byte value to the end of the string. This terminating byte value defaults to zero (`0`), but [can be configured to be a different value](https://github.com/michaelkamprath/bespokeasm/wiki/Instruction-Set-Configuration-File#general).
+The `.byte`, `.cstr`, and `.asciiz` directives can be used to define character strings delineated by a `"` or `'`. Quotes and apostrophes within the quoted string should be escaped. The data values generated will be the ASCII values for each character in the string. Python-style character escapes (e.g., `\t`, `\n`, `\x21`) can be used. Only `.byte` supports using quoted strings in a mixed comma-separated list with numeric expressions; for multi-byte directives like `.2byte`, `.4byte`, `.8byte`, and `.16byte`, each list item must be a numeric expression. The `.cstr` and `.asciiz` directives can be used only with strings and will appends a configurable byte value to the end of the string. This terminating byte value defaults to zero (`0`), but [can be configured to be a different value](https://github.com/michaelkamprath/bespokeasm/wiki/Instruction-Set-Configuration-File#general).
 
-For multi-byte types (`.2byte`, `.4byte`, etc), the multi-word endianness representation of each individual value uses the configured default multi-word endianness specified in the instruction set configuration file. 
+For multi-byte types (`.2byte`, `.4byte`, etc), the multi-word endianness representation of each individual value uses the configured default multi-word endianness specified in the instruction set configuration file.
 
 This example includes a label to be used to make the data's address usable elsewhere in the assembly code:
 ```asm
@@ -434,6 +434,8 @@ single_bytes:
     .byte $EF
 byte_list:
     .byte $DE, 0xAD, const_value, $EF
+mixed_byte_list:
+    .byte 'if', 0, '...........', 'I', 0xFF
 str_with_no_terminating_null:
     .byte "It\'s a test string"
 str_with_terminating_null:
