@@ -548,7 +548,7 @@ Examples:
 ```asm
 #require symbol-expression comparator symbol-expression
 ```
-This format uses the same [symbol expression](#language-version-symbols) syntax as compilation control directives and supports the built-in language version symbols.
+This format uses the same [symbol expression](#language-version-symbols) syntax as compilation control directives and supports built-in version symbols for both the ISA language and BespokeASM itself.
 
 The version check is done at the moment the line with the `#require` preprocessor directive is processed. This means any given code file can have multiple `#require` checks. This is useful if you want to enforce a version range.
 
@@ -556,6 +556,7 @@ Examples:
 ```asm
 #require __LANGUAGE_NAME__ == test-lang
 #require __LANGUAGE_VERSION__ >= 2.0.1
+#require __BESPOKEASM_VERSION__ >= 0.7.2
 ```
 
 #### Creating Memory Zones
@@ -581,7 +582,7 @@ Later, when a defined `<symbol>` is used in code, **BespokeASM** will immediatel
 Note that parametric preprocessor macro symbols (e.g., `FOO(x)`) are not allowed. While this feature can be used to create simple code macros in code, complex and even parametric macros should be created with [Instructions Macros feature](https://github.com/michaelkamprath/bespokeasm/wiki/Instruction-Set-Configuration-File#instruction-macros). Similarly, these preprocessor macros can be used to define constants in code, but the [constant label feature](#constant-label) is a better way to do that. The primary use case for preprocessor macros is to define symbols that can be used in [compilation control](#compilation-control).
 
 #### Language Version Symbols
-BespokeASM provides built-in preprocessor symbols that expose information about the language defined in the ISA configuration file. These symbols are automatically available for use in [compilation control](#compilation-control) directives and the symbol-based format of the [`#require` directive](#require-language-version).
+BespokeASM provides built-in preprocessor symbols that expose information about the language defined in the ISA configuration file and the BespokeASM tool version used for compilation. These symbols are automatically available for use in [compilation control](#compilation-control) directives and the symbol-based format of the [`#require` directive](#require-language-version).
 
 The following built-in symbols are available:
 
@@ -592,8 +593,9 @@ The following built-in symbols are available:
 | `__LANGUAGE_VERSION_MAJOR__` | The major version number | `1` |
 | `__LANGUAGE_VERSION_MINOR__` | The minor version number | `2` |
 | `__LANGUAGE_VERSION_PATCH__` | The patch version number | `3` |
+| `__BESPOKEASM_VERSION__` | The running BespokeASM version string | `0.7.2` |
 
-These symbols can be used in expressions within `#if`, `#elif`, and `#require` directives to create conditional compilation based on language version. When used in comparisons, language name comparisons are typically done as string comparisons, while version number comparisons are done as numeric comparisons.
+These symbols can be used in expressions within `#if`, `#elif`, and `#require` directives to create conditional compilation based on language and tool version. When used in comparisons, language name comparisons are typically done as string comparisons, while version number comparisons are done as numeric/semantic version comparisons.
 
 **Examples:**
 ```asm
@@ -615,6 +617,7 @@ These symbols can be used in expressions within `#if`, `#elif`, and `#require` d
 
 #require __LANGUAGE_VERSION_MAJOR__ >= 1
 #require __LANGUAGE_VERSION_MAJOR__ < 3
+#require __BESPOKEASM_VERSION__ >= 0.7.2
 ```
 
 **Important Note:** Mixed expressions that combine language version symbols with complex operators (`&&`, `||`, parentheses for grouping) are not supported. For example:
