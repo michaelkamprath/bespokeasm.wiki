@@ -312,15 +312,31 @@ BespokeASM supports several addressing mode notations for instruction operands, 
 | Indirect Indexed Register | `[register_label + offset_operand]` | Similar to **Indirect Register**, except that the offset can be set by any other addressing mode operand. When the configure offset operand is a numeric type, this behaves the same as **Indirect Register** except that the offset can only be `+` to the register, and there are no bounds checking on the value. The true value of this addressing mode is when the offset operand is configured to be **Register**, **Indirect Register** or **Indirect** value. | Adjacent to square brackets.</br>_e.g.:_ `[sc+i]++` | Similar hardware needs as **Indirect Register**, with the general ability to set the offset value from any configured offset operand source. |
 | Relative Address | `numeric_expression` or `{numeric_expression}` | Generates a relative address offset which is the difference between the expression value of this operand and the address value of current instruction, where this the current instruction's address value can be either be the program counter value before the instruction begins, or the program counter value after all machine code for the instruction has been loaded. Useful for relative jumps or data moves. Notation can be configured. |- | Should be able to do offsets against the program counter value. |
 
+#### Sliced Address Operands
+Some operands use the same `numeric_expression` source syntax as an immediate value, but may encode only the low bits of the resolved address. This uses the normal address operand syntax; there is no separate source-level notation for this behavior.
+
+Depending on how the instruction set is defined, BespokeASM may also validate that the omitted high bits of the target address match the page expected by that instruction form. In practice, this is used for page-local or other "fast" address forms.
+
+The exact rules for how sliced address operands are encoded and validated are defined by the instruction set configuration. See [Operand Configuration Dictionary](./Instruction-Set-Configuration-File#operand-configuration-dictionary).
+
+Example:
+
+```asm
+; Suppose the opcode is emitted at $26FF and the sliced address operand byte is emitted at $2700
+feq $27AA
+```
+
+Whether the example above is valid depends on the instruction set definition. Some instruction sets treat this as a valid page-local target because the operand byte is fetched from page `$27xx`, while others compare against the instruction's starting page `$26xx` and reject it.
+
 #### Decorators
-Addressing mode notation that supports decorators are indicted in the table above. A decorator can be used to modify an operand or even the instruction's action on the operand. The precise meaning depends on how the instruction set is configured. A prefix decorator typically indicates that the modification should occur before the instruction is executed, while a postfix decorator indicate the modification occurs after the instruction occurs. **BespokeASM** will recognize an operand with a decorator as a whole different operand than if the decorator wasn't present. 
+Addressing mode notation that supports decorators are indicted in the table above. A decorator can be used to modify an operand or even the instruction's action on the operand. The precise meaning depends on how the instruction set is configured. A prefix decorator typically indicates that the modification should occur before the instruction is executed, while a postfix decorator indicate the modification occurs after the instruction occurs. **BespokeASM** will recognize an operand with a decorator as a whole different operand than if the decorator wasn't present.
 
 For example, consider the following two instructions:
 ```asm
 mov [a],b
 mov [a]+,b
 ```
-A instruction set could be configured such that the first instruction means to move the value in register `b` into memory at the address indicated by register `a` (Indirect Register addressing mode), while the second instruction with the decorate could mean to move the value in register `b` into memory at the address indicated by register `a` and then increment the value in register `a` after the value copy has occurred. 
+A instruction set could be configured such that the first instruction means to move the value in register `b` into memory at the address indicated by register `a` (Indirect Register addressing mode), while the second instruction with the decorate could mean to move the value in register `b` into memory at the address indicated by register `a` and then increment the value in register `a` after the value copy has occurred.
 
 Here are the decorators that **BespokeASM** supports. There specific mean is configured in the instruction set configuration.
 
