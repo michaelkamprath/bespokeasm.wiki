@@ -1,47 +1,65 @@
-# Requirements
-`bespokeasm` requires Python 3.11 or greater.
-
 # Installation
 
-## Standalone binary (PyInstaller build)
+## Recommended: pipx install
 
-- Download the platform file from the GitHub Releases page (e.g., `bespokeasm-<version>-linux-x86_64`, `bespokeasm-<version>-macos-arm64`, `bespokeasm-<version>-macos-x86_64`, or `bespokeasm-<version>-windows-x86_64.exe`).
+[`pipx`](https://pipx.pypa.io/) installs BespokeASM into its own isolated environment and makes the `bespokeasm` command available globally -- no virtual environment management needed. This is the fastest and most convenient way to install.
+
+**Prerequisite:** Python 3.11+ and `pipx`. If you don't have `pipx`:
+
+```sh
+python3 -m pip install --user pipx
+python3 -m pipx ensurepath
+```
+
+Then restart your shell.
+
+**Install directly from the GitHub repository:**
+
+```sh
+pipx install git+https://github.com/michaelkamprath/bespokeasm.git
+```
+
+**Or install from a wheel** attached to a [GitHub Release](https://github.com/michaelkamprath/bespokeasm/releases):
+
+```sh
+pipx install ./bespokeasm-<version>-py3-none-any.whl
+```
+
+After installing, enable shell tab completions for the best experience:
+
+```sh
+bespokeasm install-completion
+```
+
+See the [Shell tab completion](#shell-tab-completion) section below for details.
+
+**Upgrading and removing:**
+
+- Upgrade: `pipx upgrade bespokeasm` (if installed from repo) or `pipx install --force ./bespokeasm-<new-version>-py3-none-any.whl` (if installed from wheel).
+- Remove: `pipx uninstall bespokeasm`.
+
+## Standalone binary (no Python required)
+
+If you don't have Python installed, download a standalone binary from the [GitHub Releases](https://github.com/michaelkamprath/bespokeasm/releases) page (e.g., `bespokeasm-<version>-linux-x86_64`, `bespokeasm-<version>-macos-arm64`, `bespokeasm-<version>-macos-x86_64`, or `bespokeasm-<version>-windows-x86_64.exe`).
+
 - On Linux/macOS, make it executable: `chmod +x bespokeasm-<version>-<platform>-<arch>`.
 - Run directly, no Python needed: `./bespokeasm-<version>-<platform>-<arch> -c <config.yaml> <source.asm> -n -p`.
 - To use the `bespokeasm` command on your PATH:
   - Linux/macOS: rename or symlink to `bespokeasm` in a PATH dir, e.g., `ln -sf /path/to/bespokeasm-<version>-macos-arm64 /usr/local/bin/bespokeasm`.
   - Windows: rename to `bespokeasm.exe` or place it in a folder on PATH.
-- Upgrades: download the new platform binary and replace the existing file (or update the symlink). Re-run `chmod +x` on Linux/macOS if needed.
+- To upgrade, download the new binary and replace the old one (or update the symlink). Re-run `chmod +x` on Linux/macOS if needed.
 
-## pipx (isolated install using a wheel)
+Note: the standalone binary has a slightly slower startup than a `pipx` install due to its self-contained packaging. If you have Python 3.11+ available, `pipx install` is recommended for the best experience, especially for shell tab completion responsiveness.
 
-- **Prerequisite**: Python 3.11+ with `pipx` installed. If needed: `python3 -m pip install --user pipx` then `python3 -m pipx ensurepath` (restart shell).
-- Download the wheel from GitHub Releases (e.g., `bespokeasm-<version>-py3-none-any.whl`).
-- Install: `pipx install ./bespokeasm-<version>-py3-none-any.whl`.
-- Use the CLI from anywhere: `bespokeasm -c <config.yaml> <source.asm> -n -p`.
-- Upgrade by reinstalling the newer wheel; remove with `pipx uninstall bespokeasm`.
+## Install from source
 
-## Install from source (venv recommended)
-
-- Clone and install with pip:
-
-```sh
-git clone git@github.com:michaelkamprath/bespokeasm.git
-pip install ./bespokeasm/
-```
-
-- Or in a virtual environment:
+For development or if you prefer `pip`:
 
 ```sh
 git clone git@github.com:michaelkamprath/bespokeasm.git
 cd bespokeasm
-python3 -m venv .venv/bespokeasm
-source .venv/bespokeasm/bin/activate
 pip install .
-bespokeasm --version
 ```
-
-Be sure to activate the virtual environment whenever you want to use BespokeASM.
 
 ### For development (building wheels/binaries)
 
