@@ -165,6 +165,7 @@ The `general` section defines the general configuration of **BespokeASM** and va
 | `endian` | string | **deprecated** _(Optional)_ Defines the endianness of multi-word values. Allowed values are `big` and `little`. If not present, this option defaults to `big`. |
 | `multi_word_endian` | string | _(Optional)_ Defines the endianness of multi-word values. Allowed values are `big` and `little`. If not present, this option defaults to `big`. |
 | `intra_word_endian` | string | _(Optional)_ Defines the endianness of intra-word segments when converting to bytes. Allowed values are `big` and `little`. If not present, this option defaults to the value of `big`. |
+| `default_numeric_base` | string | _(Optional)_ Controls how bare, unprefixed numeric tokens in assembly source are interpreted. Allowed values are `decimal` (default), `hex`, `hexadecimal`, `base16`, `octal`, `base8`, `binary`, and `base2`. Explicit numeric forms such as `$7C`, `0x7C`, `7CH`, `b01111100`, `%01111100`, and character ordinals are unaffected. When this is set to a non-decimal base, register names that would also be valid bare literals in that base are rejected when the ISA configuration loads. |
 | `registers` | list[string] or dict[sting:dict] | _(Optional)_ A list of [register labels](./Assembly-Language-Syntax#register-labels) strings that will be used in this instruction set. Anything that is declared as a register label cannot be used as a constant or address label, and anything not declared as a register label cannot be used an a register operand. If not present, no register labels are defined.<p>Alternatively, this is a dictionary where the keys are the register label strings and the value is a dictionary containing the following elements:<ul><li>`title` - _Optional_ A short display name for the register used in documentation outputs.</li><li>`description` - _Optional_ Descriptive text about the register. Markdown text is allowed.</li><li>`size` - _Optional_ The bit size of the register. If not present, the register size is assumed to be the `word_size`.</li></ul>|
 | `documentation` | dictionary | _(Optional)_ Documentation metadata for the instruction set. See [General Documentation](#general-documentation). |
 | `min_version` | string | **(Required)** The minimum version of **BespokeASM** that this instruction set configuration file will work with.  **BespokeASM** will also do a counter-minimum version check to make sure this instruction set configuration file has the schema it is expecting. |
@@ -178,6 +179,10 @@ The `general` section defines the general configuration of **BespokeASM** and va
 
 ### General Documentation
 The `addressing_modes` entries may include `title` and `description` values. In legacy configurations, `description` maps to `title` and `details` maps to `description` when generating documentation.
+
+`default_numeric_base` applies only to bare source-language numeric tokens for that ISA. It does not change explicit numeric forms, and it does not override defined labels or constants. In other words, if `default_numeric_base: hex` is set, `f + 1` evaluates as `0x10`, but a defined symbol named `face` still resolves as the symbol value rather than the numeric literal `0xFACE`.
+
+To avoid confusing source languages, BespokeASM rejects ISA configurations where a non-decimal `default_numeric_base` would make an ISA-defined source identifier ambiguous with a bare literal. This validation applies to register names, predefined constant names, predefined data labels, and predefined preprocessor symbols. For example, `default_numeric_base: hex` cannot be combined with a register named `b` or a predefined constant named `face`.
 
 The `general` section may include a `documentation` dictionary to describe the ISA at a high level. All fields are optional; when omitted, documentation is skipped.
 
@@ -318,10 +323,34 @@ The `instructions` section defines supported instruction mnemonics. Each instruc
 | `aliases` | list[string] | _(Optional)_ A list of alternative mnemonics for this instruction. Each alias is accepted as a valid mnemonic in assembly source and language extensions, and generates the same code as the root mnemonic. All aliases must be globally unique across all mnemonics and aliases. |
 | `bytecode` | dictionary | A dictionary that describes the base byte code for this instruction that should be emitted to indicate the instruction. The key and values that must be present are:<p></p><ul><li>`value` - The value of the byte code</li><li>`size` - The bit size of the byte code. The value will be masked to this bit size.</li><li>`endian` - _(Optional)_ The endian of the instruction prefix byte code. Useful only if the instruction byte code bits size is greater than 8. Defaults to the `general` endian setting.</li><li>`suffix` - _(Optional)_ Defines a byte code fragment that will be appended to the byte code built by the base byte code augmented by operand sourced byte code fragments. This Is itself a dictionary that contains the `value` and `size` keys with similar meaning, but scoped to the suffix alone. A suffix is only created if this configuration is set.</li></ul>This base byte code can be augmented by instruction operands in order to form the finalized byte code for the overall instruction.  |
 | `operands` | dictionary | A dictionary that configures the set of operands that are allowed for this instruction mnemonic. The key and values that are used in this dictionary are described in the table below. If not present, then the instruction mnemonic is assumed to have no operands. |
-| `variants`| list | *(Optional)* This options allows the specification of one or more alternative configurations for the mnemonic. This is useful when a different instruction byte code prefix should be emitted for a certain operand signature. The value of this key is a list, and each list element is another instruction configuration with `bytecode` and `operands` as specified above. Variant configurations are processed if the operands do not match the main configurations, and then each variant configuration is processed in order present in the list, using the first match found to generate the byte code. |
+| `variants`| list | *(Optional)* This options allows the specification of one or more alternative configurations for the mnemonic. This is useful when a different instruction byte code prefix should be emitted for a certain operand signature. The value of this key is a list, and each list element is another instruction configuration with `bytecode` and `operands` as specified above. Variant configurations are processed if the operands do not match the main configurations, and then each variant configuration is processed in order present in the list, using the first match found to generate the byte code. Variant dictionaries may also include `mnemonic_decorator`, which makes the decorator part of the mnemonic itself (for example `m+` or `++inc`). |
 | `documentation` | dictionary | _(Optional)_ Provides documentation for the instruction. Contains:<br><ul><li>`category` - Instruction category label used to group documentation.</li><li>`title` - Short title or summary.</li><li>`description` - _Optional_ Detailed description (Markdown allowed).</li><li>`modifies` - _Optional_ Array of modification entries. Each entry is a dictionary with the following keys:<ul><li>exactly one of `register`, `memory`, or `flag`, followed by the value/location that is being modified. For `register`, use key entries from the `general.registers` section, and `flag` should use entries from the `general.flags` section.</li><li>`description` - a short description of the change being made.</li></ul></li><li>`examples` - _Optional_ Array of instruction usage examples. Each example is a dictionary with `title`, optional `description` (Markdown allowed), and `code` containing the assembly snippet.</li></ul> |
 
 Instruction variants may also include their own `documentation` block. Variant-level documentation uses the same schema as the top-level instruction documentation and applies only to that operand signature.
+
+When a variant uses `mnemonic_decorator`, the decorator must appear immediately adjacent to the mnemonic in source with no whitespace. The supported decorator types are the same as [operand decorators](#operand-configuration-dictionary): `plus` (`+`), `minus` (`-`), `plus_plus` (`++`), `minus_minus` (`--`), `exclamation` (`!`), and `at` (`@`). The `is_prefix` flag works the same way as operand decorators: `true` means the decorator is written before the mnemonic, and `false` means it is written after the mnemonic. If an instruction also defines `aliases`, the decorated forms apply to those aliases too.
+
+Example:
+
+```yaml
+instructions:
+  m:
+    variants:
+      - bytecode:
+          value: 0x6
+          size: 4
+        mnemonic_decorator:
+          type: plus
+          is_prefix: false
+      - bytecode:
+          value: 0x7
+          size: 4
+        mnemonic_decorator:
+          type: minus
+          is_prefix: false
+```
+
+This configuration accepts `m+` and `m-` as distinct source mnemonics even though they share the same root mnemonic `m` in the configuration file.
 
 #### Instruction Aliases
 

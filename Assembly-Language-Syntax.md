@@ -25,6 +25,7 @@ Additional notes:
     * Instructions can only be followed by other instructions or a line comment.
     * Preprocessor directives cannot share a line with any instruction, label, or other directive.
     * _While there may be scenarios where multiple instructions per line are useful, this is generally discouraged as it can make code harder to debug and error messages more confusing._
+* Instruction mnemonics may include configured [decorators](#decorators) as part of the mnemonic itself. Decorated mnemonic forms must remain adjacent to the root mnemonic with no whitespace, for example `m+`, `m-`, or `++inc`.
 * Whitespace is generally ignored except where needed to separate parts of a line. Indentation can be used for readability with no impact on assembled code.
 * There is no explicit limit on line length.
 * File extensions are not interpreted by the compiler, but are used for syntax highlighting if supported by your editor. See [Installing Language Extensions](https://github.com/michaelkamprath/bespokeasm/wiki/Installation-and-Usage#installing-language-extensions) for more information.
@@ -42,6 +43,18 @@ Numeric literals, whether immediate values or memory addresses, can be written i
 | Binary | `b01111100` |
 | Binary | `%01111100` |
 | Character Ordinal | `'\|'` |
+
+By default, unprefixed numeric literals are interpreted as decimal. An instruction set can override this with [`general.default_numeric_base`](./Instruction-Set-Configuration-File#general), which changes only bare, unprefixed numeric tokens in that ISA's source language:
+
+* `hex` / `hexadecimal` / `base16` allows literals like `f`, `1F`, or `face`
+* `octal` / `base8` allows literals like `17`
+* `binary` / `base2` allows literals like `1010`
+
+Prefixed and otherwise explicit forms keep their meaning regardless of this setting, including `$7C`, `0x7C`, `7CH`, `b01111100`, `%01111100`, and character ordinals like `'A'`.
+
+When a bare token could be read either as a symbol or as a literal in the configured base, a defined label or constant wins. For example, in hex mode `face` resolves to the symbol `face` if it exists; only otherwise is it interpreted as `0xFACE`.
+
+To keep operand parsing readable, ISA configurations that opt into a non-decimal default base may not define ISA-level source identifiers that would also be valid bare literals in that base. This includes register names, predefined constant names, predefined data labels, and predefined preprocessor symbols. For example, hex mode cannot use a register named `b` or a predefined constant named `face`.
 
 ### Numeric Expressions
 
@@ -330,6 +343,14 @@ Whether the example above is valid depends on the instruction set definition. So
 
 #### Decorators
 Addressing mode notation that supports decorators are indicted in the table above. A decorator can be used to modify an operand or even the instruction's action on the operand. The precise meaning depends on how the instruction set is configured. A prefix decorator typically indicates that the modification should occur before the instruction is executed, while a postfix decorator indicate the modification occurs after the instruction occurs. **BespokeASM** will recognize an operand with a decorator as a whole different operand than if the decorator wasn't present.
+
+Decorators can also be attached directly to configured instruction mnemonics. In that case the decorator is part of the mnemonic token itself, not an operand. For example, if an ISA config declares a postfix `plus` mnemonic decorator for root mnemonic `m`, then `m+` is a valid mnemonic and any operand still begins only after the following whitespace:
+
+```asm
+m+
+m+ 3
+++inc
+```
 
 For example, consider the following two instructions:
 ```asm
