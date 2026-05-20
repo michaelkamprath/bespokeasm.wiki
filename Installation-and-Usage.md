@@ -188,7 +188,8 @@ Supported options for the `generate-extension` command are:
 ### Visual Studio Code
 Visual Studio Code must be restarted for the installed language extension to take effect.
 
-Note that in Visual Studio Code, only one extension will be used to configure a language as identified by a file extension. If you have more than one extension configuring the file extension you use to generate the language extension, Visual Studio Code might not use the language extension you generated with BespokeASM. If this happens, the best course of action is to disable the competing extension(s) for the workspace that your BespokeASM-compiled project is in.
+> [!WARNING]
+> Visual Studio Code only uses one extension per file extension. If another extension is already configured for the file extension you chose, VS Code may not activate the BespokeASM-generated extension. If that happens, disable the competing extension for the relevant workspace.
 
 The Visual Studio extension includes a color theme titled "BespokeASM Color Theme" that is tuned for the BespokeASM syntax highlighting. Visual Studio does not have the ability to assign a specific color scheme to specific code languages, however, [this Visual Studio extension](https://marketplace.visualstudio.com/items?itemName=jsaulou.theme-by-language) does enable this sort of feature.
 

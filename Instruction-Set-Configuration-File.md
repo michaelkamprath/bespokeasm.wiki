@@ -25,7 +25,7 @@ In this case:
 - The instgruction mnemonic `mov`, the operand `a` (the register A), and the operand `[...]` (an indirect value) each contribute to the instruction's overall byte code.
 - The numeric value `$8000` is the argument for the `[...]` operand and is placed after the instruction byte code in the final machine code.
 
-The diagram below illustrates this. Here the machine code is for computer with an 8-bit data word using little-endian byte order:
+The diagram below illustrates this. Here the machine code is for a computer with an 8-bit data word using little-endian byte order:
 ```
     Byte 0    Byte 1   Byte 2
   ========== ======== ========
@@ -297,7 +297,8 @@ The operand configuration dictionary specifies the assembly behavior of a specif
 
 _Note: This configuration dictionary is used both by Operand Set configuration and by specific operands in other sections._
 
-For sliced `address` operands, the comparison page used by `match_address_msb` normally comes from the instruction's start address. When `match_on_argument_bytcode: true` is set, BespokeASM instead uses the page containing the operand's first emitted argument word or byte in the final instruction layout. This matters when an instruction crosses a page boundary between its opcode and its address argument.
+> [!NOTE]
+> For sliced `address` operands, the comparison page used by `match_address_msb` normally comes from the instruction's start address. When `match_on_argument_bytcode: true` is set, BespokeASM instead uses the page containing the operand's first emitted argument word or byte in the final instruction layout. This matters when an instruction crosses a page boundary between its opcode and its address argument.
 
 Example:
 

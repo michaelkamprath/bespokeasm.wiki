@@ -24,7 +24,9 @@ Additional notes:
     * Only one line comment is recognized per line.
     * Instructions can only be followed by other instructions or a line comment.
     * Preprocessor directives cannot share a line with any instruction, label, or other directive.
-    * _While there may be scenarios where multiple instructions per line are useful, this is generally discouraged as it can make code harder to debug and error messages more confusing._
+
+> [!TIP]
+> While multiple instructions per line are syntactically allowed, this is generally discouraged — it makes code harder to debug and produces less precise error messages.
 * Instruction mnemonics may include configured [decorators](#decorators) as part of the mnemonic itself. Decorated mnemonic forms must remain adjacent to the root mnemonic with no whitespace, for example `m+`, `m-`, or `++inc`.
 * Whitespace is generally ignored except where needed to separate parts of a line. Indentation can be used for readability with no impact on assembled code.
 * There is no explicit limit on line length.
@@ -191,7 +193,8 @@ Where:
 
 When this directive is encountered in compilation, the named scope is also activated as if the `#use-scope` directive was used.
 
-**Important:** Labels and constants can only be **created into** a named scope in the same file where that named scope was created. This restriction allows libraries to control their namespace. If a different file activates the named scope and defines a label with that scope's prefix, the label will fall back to the normal scope hierarchy (global, file, or local scope) instead of being added to the named scope. Labels already in the named scope can still be **referenced** from any file that activates that scope.
+> [!IMPORTANT]
+> Labels and constants can only be **created into** a named scope in the same file where that named scope was created. This restriction allows libraries to control their namespace. If a different file activates the named scope and defines a label with that scope's prefix, the label will fall back to the normal scope hierarchy (global, file, or local scope) instead of being added to the named scope. Labels already in the named scope can still be **referenced** from any file that activates that scope.
 
 ##### Using a Named Scope
 In order to activate a named label scope to be used in the current compilation file, the following syntax is used:
@@ -657,7 +660,10 @@ These symbols can be used in expressions within `#if`, `#elif`, and `#require` d
 #require __BESPOKEASM_VERSION__ >= 0.7.2
 ```
 
-**Important Note:** Mixed expressions that combine language version symbols with complex operators (`&&`, `||`, parentheses for grouping) are not supported. For example:
+> [!IMPORTANT]
+> Mixed expressions that combine language version symbols with complex operators (`&&`, `||`, parentheses for grouping) are not supported.
+
+For example:
 ```asm
 ; ❌ NOT SUPPORTED - will generate an error
 #if __LANGUAGE_VERSION_MAJOR__ >= 1 && OTHER_SYMBOL == 2
@@ -685,7 +691,8 @@ Control over which lines of assembly get compiled can be done with the C-like `#
 
 A `<symbol-expression>` is an [expression](#numeric-expressions) that uses preprocessor macros, [language version symbols](#language-version-symbols), numeric values, and mathematical operators, but not code labels (address labels, constants, etc). Symbol expressions used in compilation control processor directives must resolve to numeric or string values.
 
-**Important:** BespokeASM does not support complex boolean operators (`&&`, `||`) or parentheses for grouping within individual `#if` or `#elif` directives. Each directive can only contain a single comparison. To achieve complex conditional logic, use nested `#if` blocks as shown in the examples above.
+> [!IMPORTANT]
+> BespokeASM does not support complex boolean operators (`&&`, `||`) or parentheses for grouping within individual `#if` or `#elif` directives. Each directive can only contain a single comparison. To achieve complex conditional logic, use nested `#if` blocks as shown in the examples above.
 
 **Examples with user-defined symbols:**
 ```asm
