@@ -318,7 +318,7 @@ operand_sets:
 
 ## Flow Counters
 
-The optional top-level `flow_counters` dictionary enables flow-counter analysis and declares the counter classes available to assembly source. An ISA with no `flow_counters` section has the feature disabled; ordinary source behaves as before, while flow-counter syntax is rejected when static analysis is enabled. Merely adding a valid `flow_counters` section or instruction metadata does not change emitted code for source that does not use the feature.
+The optional top-level `flow_counters` dictionary enables flow-counter analysis and declares the counter classes available to assembly source. An ISA with no `flow_counters` section has the feature disabled; ordinary source behaves as before, while flow-counter syntax is rejected when static analysis is enabled. Flow-specific names are reserved only when this section is present, so a non-flow ISA may continue using `track`, `endtrack`, `COUNTER`, `COORDINATE`, or `OFFSET` as ordinary symbols or configured mnemonics. Merely adding a valid `flow_counters` section or instruction metadata does not change emitted code for source that does not use the feature.
 
 ```yaml
 flow_counters:

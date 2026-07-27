@@ -560,7 +560,7 @@ If the features [is enabled for the instruction set](https://github.com/michaelk
 ### Preprocessor
 #### Straight-Line Flow Counters
 
-An ISA may define scalar flow counters for assembly-time checks and compile-time values such as stack-depth balance, stack-slot offsets, or fixed instruction costs. Flow counters are optional: the ISA configuration must contain a [`flow_counters`](./Instruction-Set-Configuration-File#flow-counters) section before this syntax can be used.
+An ISA may define scalar flow counters for assembly-time checks and compile-time values such as stack-depth balance, stack-slot offsets, or fixed instruction costs. Flow counters are optional: the ISA configuration must contain a [`flow_counters`](./Instruction-Set-Configuration-File#flow-counters) section before this syntax can be used. The flow-specific names `track`, `endtrack`, `COUNTER`, `COORDINATE`, and `OFFSET` are reserved only for flow-enabled ISAs; an ISA without that section may continue using them as ordinary symbols or configured mnemonics.
 
 The `#track` directive begins a straight-line tracking region and `#endtrack` closes it:
 
@@ -652,7 +652,7 @@ Coordinates belong to the particular `#track` instance in which they were declar
 
 In M2, an `RTS`-style instruction must remain outside the tracking region, as shown above. The routine-owned stack movement must return to its expected exit value before `#endtrack`; the physical return-address pull performed by `rts` is therefore not included in this region. Terminal reconciliation around return instructions is a later flow-analysis capability.
 
-Static analysis is enabled by default and can be selected explicitly with `--static-analysis` / `-a`. With `--no-static-analysis` / `-A`, well-formed flow directives and unused `:=` declarations are ignored. Any emitted operand or data value that requires `COUNTER()`, `OFFSET()`, or an ignored coordinate is rejected rather than assigned a fallback value. Ignored coordinate declarations do not reserve or shadow ordinary symbols. With analysis enabled, using flow syntax against an ISA that has no `flow_counters` section is an error.
+Static analysis is enabled by default and can be selected explicitly with `--static-analysis` / `-a`. With `--no-static-analysis` / `-A`, well-formed flow directives and unused `:=` declarations are ignored. Malformed flow directives remain syntax errors in either mode; syntactically valid parameters intended for a later analysis capability may be ignored while analysis is disabled. Any emitted operand or data value that requires `COUNTER()`, `OFFSET()`, or an ignored coordinate is rejected rather than assigned a fallback value. Ignored coordinate declarations do not reserve or shadow ordinary symbols. With analysis enabled, using flow syntax against an ISA that has no `flow_counters` section is an error.
 
 #### Include Other Files
 Additional assembly files other than the target file indicated in the command invocation can be included in the compilation. This is done with the `#include` preprocessor directive. The specific format is:
