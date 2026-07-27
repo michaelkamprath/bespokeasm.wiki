@@ -76,7 +76,7 @@ Numeric expressions that can be resolved at compile time are supported. A numeri
 | `<<` | Left shift | Shifts the bits of the value left of the operator left the number of times given by the value right of the operator. |
 | `BYTEx(..)` | Byte value | Returns the value of the `x`-th byte of the expression contained in parenthesis. The `x` can only be a single digit, so `BYTE0(..)` through `BYTE9(..)` are allowed. Uses 0-based indexing where 0 is least significant byte regardless of endian setting. |
 | `LSB(..)` | LSB | Equivalent to `BYTE0(..)` |
-| `COUNTER(name)` | Flow-counter value | When the ISA enables flow counters and `name` is actively tracked, returns its current scalar value before the effect of the instruction containing the expression. The M2 straight-line analyzer allows it only in fixed-width instruction operands and fixed-size data values. |
+| `COUNTER(name)` | Flow-counter value | When the ISA enables flow counters and `name` is actively tracked, returns its current scalar value before the effect of the instruction containing the expression. It is allowed only in fixed-width instruction operands and fixed-size data values. |
 | `COORDINATE(name, offset)` | Flow-counter coordinate | Identifies the physical position addressed as `name + offset` at the declaration point. It is valid only as the complete right-hand side of a `:=` counter-coordinate declaration. |
 | `OFFSET(coordinate)` | Current coordinate offset | Returns the current offset from the active scalar counter to a symbol previously declared with `:= COORDINATE(...)`. The argument must be a counter-coordinate symbol, not an ordinary label or constant. |
 | `(..)` | Grouping | Parentheses must be paired. |
@@ -578,7 +578,7 @@ The available forms are:
 
 ```asm
 #track <counter-class>
-#track <counter-class> init=<expression> exit=<expression>
+#track <counter-class> mode=<entry-mode> init=<expression> exit=<expression>
 
 #endtrack <counter-name>
 #endtrack <counter-name> exit=<expression>
@@ -596,33 +596,33 @@ For example:
 #endtrack stack exit=0
 ```
 
-`init=` overrides the class's configured `default_init`. An explicit `exit=` requires that final value. Without an explicit exit, `exit_policy: balanced` requires the final value to equal the initial value, while `exit_policy: none` performs no equality check.
+`mode=` selects a named convention from the class's configured `entry_modes`. Explicit `init=` and `exit=` values override values supplied by that mode. Without a mode or explicit initial value, `default_init` is used. Without an explicit or mode-provided exit, `exit_policy: balanced` requires the final value to equal the resolved initial value, while `exit_policy: none` performs no equality check.
 
 `init` is an analysis baseline, not the numeric value stored in a hardware stack pointer. For a subroutine stack tracker, `init=0` normally means “no routine-owned stack movement has occurred yet.” Instruction effects then describe relative movement from that entry state.
 
-The M2 analyzer supports one active scalar counter at a time and processes instructions in straight-line source order. Every selected instruction inside the region must declare `flow_transfer: none`; branches, calls, returns, and other transfers cannot yet be analyzed inside the region. Bounds are checked at entry and after every instruction effect. `COUNTER()` and `OFFSET()` are accepted in fixed-width operand and fixed-size data-value expressions, but rejected from layout and instruction-selection contexts such as `.org`, `.align`, `.fill` counts, preprocessor conditions, and ordinary constant assignments.
+Flow-counter analysis supports one active scalar counter at a time and processes instructions in straight-line source order. Every selected instruction on the live path must declare `flow_transfer`. Ordinary instructions use `none`; an unconditional return may appear inside the region when it maps the active class in `flow_terminal`. Branches, calls, and other transfers are not supported inside a live tracking region, so end a jumped-to region with a reachable `#endtrack` before its outgoing jump. Bounds are checked at entry and after every applied instruction effect. `COUNTER()` and `OFFSET()` are accepted in fixed-width operand and fixed-size data-value expressions, but rejected from layout and instruction-selection contexts such as `.org`, `.align`, `.fill` counts, preprocessor conditions, and ordinary constant assignments.
 
 #### Counter-Coordinate Symbols
 
 A counter-coordinate declaration gives a stable name to a physical position relative to the active scalar counter. The core use case is naming caller-owned stack parameters so that their source expressions remain unchanged when a subroutine pushes or pops local values.
 
-For a Minimal 64x4-style descending stack, assume the return address occupies `sp+1` and `sp+2`, a caller-provided candidate begins at `sp+3`, and its result slot begins at `sp+7`:
+For a descending stack using a calling convention with a two-byte stack-saved return address, assume that address occupies `sp+1` and `sp+2`, a caller-provided candidate begins at `sp+3`, and its result slot begins at `sp+7`:
 
 ```asm
 is_prime32:
-#track stack init=0 exit=0
+#track stack mode=called
 .candidate := COORDINATE(stack, 3)
 .return_value := COORDINATE(stack, 7)
 
 push4
 lds OFFSET(.candidate)       ; emits the same operand value as `lds 7`
 sts OFFSET(.return_value)    ; emits the same operand value as `sts 11`
-pop4
-#endtrack stack
-rts
+addsp 4                      ; configured effect -ARG(0): stack 4 -> 0
+return_from_subroutine       ; checks 0 before consuming the saved return address
+#endtrack stack              ; lexical-only delimiter after the terminal
 ```
 
-At entry, both declarations describe the positions exactly as the programmer sees them: `sp+3` and `sp+7`. `#track stack init=0` does not turn `COORDINATE(stack, 3)` into `0+3` as an absolute stack-pointer value. Zero is only the baseline for subsequent stack movement. If `push4` has a stack effect of `+4`, the active counter becomes 4 and `OFFSET()` automatically produces 7 and 11. Remove `push4` and `pop4`, and the same `LDS` and `STS` source expressions produce 3 and 7.
+At entry, both declarations describe the positions exactly as the programmer sees them: `sp+3` and `sp+7`. The `called` mode's initial value of zero does not turn `COORDINATE(stack, 3)` into an absolute `0+3` stack-pointer value. Zero is only the baseline for movement owned by the routine. If `push4` has a stack effect of `+4`, the active counter becomes 4 and `OFFSET()` automatically produces 7 and 11. Remove the local allocation and teardown, and the same `LDS` and `STS` source expressions produce 3 and 7.
 
 For a declaration made when the counter is `Cdecl` with declared offset `D`, the saved coordinate is `Cdecl - D`. A later use computes:
 
@@ -650,7 +650,7 @@ Coordinates model the identity of a run-time slot, not just its numeric position
 
 Coordinates belong to the particular `#track` instance in which they were declared. Closing and reopening a counter with the same name does not make an earlier coordinate reusable.
 
-In M2, an `RTS`-style instruction must remain outside the tracking region, as shown above. The routine-owned stack movement must return to its expected exit value before `#endtrack`; the physical return-address pull performed by `rts` is therefore not included in this region. Terminal reconciliation around return instructions is a later flow-analysis capability.
+An instruction that returns control to its caller by restoring an execution address saved on the stack normally uses `flow_terminal.stack: before_effect`. It checks that routine-owned movement has returned to the mode's exit value—zero above—then closes that execution path without applying the instruction's consumption of the stack-saved return address inside the routine-owned counter. `#endtrack` after the terminal remains useful as a lexical delimiter and does not repeat the exit check. A terminal-closed region may instead end at EOF.
 
 Static analysis is enabled by default and can be selected explicitly with `--static-analysis` / `-a`. With `--no-static-analysis` / `-A`, well-formed flow directives and unused `:=` declarations are ignored. Malformed flow directives remain syntax errors in either mode; syntactically valid parameters intended for a later analysis capability may be ignored while analysis is disabled. Any emitted operand or data value that requires `COUNTER()`, `OFFSET()`, or an ignored coordinate is rejected rather than assigned a fallback value. Ignored coordinate declarations do not reserve or shadow ordinary symbols. With analysis enabled, using flow syntax against an ISA that has no `flow_counters` section is an error.
 

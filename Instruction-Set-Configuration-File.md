@@ -331,24 +331,32 @@ flow_counters:
     default_init: 0
     exit_policy: balanced
     unknown_instructions: error
+    entry_modes:
+      called:
+        init: 0
+        exit: 0
+      jumped:
+        init: 0
+        exit: 0
 ```
 
-The M2 implementation supports one active scalar counter at a time, straight-line instruction effects, and scoped counter-coordinate symbols. The key beneath `flow_counters` is the class name used by `#track`; for example, `#track stack` opens the `stack` class above.
+Flow-counter analysis supports one active scalar counter at a time, straight-line instruction effects, scoped counter-coordinate symbols, named entry modes, compile-time operand-dependent effects, and unconditional return terminals. The key beneath `flow_counters` is the class name used by `#track`; for example, `#track stack mode=called` opens the `stack` class above with its `0 -> 0` routine-owned contract.
 
 Each class accepts:
 
 | Option Key | Value Type | Description |
 |:-:|:-:|:--|
-| `operation` | string | _(Optional)_ How an instruction effect is combined with the counter. M2 supports `add`, which is the default and only currently valid value. |
-| `source` | string | _(Optional)_ Non-empty dotted path in a selected instruction's effective configuration from which to read the integer delta. Defaults to `flow_effects.<class-name>`. For example, `source: documentation.cycles` reuses an instruction's configured cycle count. |
+| `operation` | string | _(Optional)_ How an instruction effect is combined with the counter. `add` is the default and only currently valid value. |
+| `source` | string | _(Optional)_ Non-empty dotted path in a selected instruction's effective configuration from which to read its integer or supported operand-dependent delta. Defaults to `flow_effects.<class-name>`. For example, `source: documentation.cycles` reuses an instruction's configured cycle count. |
 | `min_value` | integer | _(Optional)_ Inclusive lower bound, checked at region entry and after each instruction. |
 | `max_value` | integer | _(Optional)_ Inclusive upper bound, checked at region entry and after each instruction. |
 | `coordinate_offsets` | string | _(Optional)_ Allowed nonzero signs for offsets in `COORDINATE(counter, offset)`: `positive` permits positive offsets, `negative` permits negative offsets, and `both` permits either sign. Defaults to `both`. Use `positive` for a descending stack whose live values are addressed as `sp+N`; use `negative` for the opposite physical orientation. |
 | `allow_zero_offset` | boolean | _(Optional)_ Whether a coordinate may be declared at offset zero and remain live when its later `OFFSET()` reaches zero. Defaults to `true`. Set this to `false` when the counter points just outside the live region and the first valid position is, for example, `sp+1`. |
-| `default_init` | integer | _(Optional)_ Initial value when `#track` does not provide `init=`. Defaults to `0`. |
+| `default_init` | integer | _(Optional)_ Initial value when `#track` provides neither `init=` nor `mode=`. Defaults to `0`. |
 | `exit_policy` | string | _(Optional)_ `balanced` (default) requires a plain `#endtrack` to restore the entry value; `none` closes without an implicit equality check. An explicit `exit=` is checked under either policy. |
+| `entry_modes` | dictionary | _(Optional)_ Named entry conventions selected with `#track ... mode=<name>`. Each mode is a dictionary with an integer `init` and optional integer `exit`. Explicit `init=` / `exit=` directive values override the mode. If a mode omits `exit`, the class's `exit_policy` supplies the default. These values describe state owned by the region; an execution address saved on the stack for later return to the caller is not folded into `init`. |
 | `unknown_instructions` | string | _(Optional)_ Controls a selected instruction that lacks this class's configured `source` field: `ignore`, `warn` (default), or `error`. This policy does not remove the separate requirement for explicit `flow_transfer` metadata. |
-| `join` | string | _(Optional)_ M2 requires the scalar `require-equal` policy, which is the default. `interval` is recognized as a reserved configuration value but cannot be tracked by the M2 analyzer. |
+| `join` | string | _(Optional)_ Only the scalar `require-equal` policy can currently be tracked, and it is the default. `interval` is recognized as a reserved configuration value but is not yet supported by the analyzer. |
 
 Instruction definitions and variants provide the semantics consumed by a tracked class:
 
@@ -368,14 +376,28 @@ instructions:
     bytecode:
       value: 0x15
       size: 8
+  addsp:
+    flow_effects:
+      stack: -ARG(0)
+    flow_transfer: none
+    # bytecode and one numeric operand omitted
   lds:
     flow_effects:
       stack: 0
     flow_transfer: none
     # bytecode and operand configuration omitted
+  return_from_subroutine:
+    flow_effects:
+      stack: -2
+    flow_terminal:
+      stack: before_effect
+    flow_transfer: return
+    # bytecode omitted
 ```
 
-`flow_effects` maps declared class names to constant integer deltas. For a class using the default source, an effect of zero must be written explicitly when the instruction is known not to change that counter and `unknown_instructions: error` is desired. A class with a custom `source` reads that dotted field instead:
+`flow_effects` maps declared class names to integer deltas or supported operand expressions. `ARG(n)` is a zero-based index into the selected variant's actual source-written operands. It reads a compile-time semantic value such as `4` or `FRAME_SIZE`, not emitted selector bits; a register operand is runtime-valued and is rejected. Arithmetic such as `-ARG(0)` is supported. An out-of-range `ARG()` index is a configuration error. Structural effects such as `COUNT()` are not currently supported.
+
+For a class using the default source, an effect of zero must be written explicitly when the instruction is known not to change that counter and `unknown_instructions: error` is desired. A class with a custom `source` reads that dotted field instead:
 
 ```yaml
 flow_counters:
@@ -392,7 +414,9 @@ instructions:
 
 Root instruction metadata is inherited by effective variants; a selected variant may override it. Instruction aliases use the selected canonical instruction's metadata. Instruction macros may not declare `flow_effects` or other instruction flow metadata themselves—the analyzer consumes the metadata of the concrete instructions produced by macro expansion.
 
-Every selected instruction reached while tracking is active must explicitly declare `flow_transfer`. M2 can execute only `none` in a tracking region. Other recognized transfer classifications are reserved for later path analysis and produce a usage-time error if encountered while M2 tracking is active. Consequently, an `RTS`-style instruction must appear after `#endtrack` in an M2 source region; the region checks routine-owned stack balance before the return instruction performs its physical stack effect.
+Every selected instruction reached on a live tracked path must explicitly declare `flow_transfer`. The analyzer accepts `none` instructions and an unconditional `return` that maps the active class in `flow_terminal`. Other transfer classifications produce a usage-time error while the region remains live; a jumped-to routine can close with `#endtrack` immediately before an unconditional jump.
+
+`flow_terminal` maps a counter class to `before_effect` or `after_effect`. `before_effect` checks the incoming value against the exit contract and ends the path without applying that instruction's delta inside the region. For an instruction that returns control to its caller by restoring an execution address saved on the stack, this lets the callee restore its own stack movement to zero before the instruction consumes the caller-owned return address. `after_effect` applies the delta, bounds checks, and coordinate invalidation first, then checks the resulting exit value. A terminal closes the execution path but not lexical extent; a following unreachable `#endtrack` is a legal lexical-only delimiter, and EOF is also valid after the path has terminated.
 
 Static analysis is enabled by default (`--static-analysis` / `-a`). Flow-specific configuration and usage validation is skipped under `--no-static-analysis` / `-A`. Analysis-only directives and unused `:= COORDINATE(...)` declarations are then ignored, while an emitted source expression depending on `COUNTER()`, `OFFSET()`, or an ignored coordinate fails because no analysis value exists. No fallback value is guessed.
 
@@ -406,8 +430,9 @@ The `instructions` section defines supported instruction mnemonics. Each instruc
 | `operands` | dictionary | A dictionary that configures the set of operands that are allowed for this instruction mnemonic. The key and values that are used in this dictionary are described in the table below. If not present, then the instruction mnemonic is assumed to have no operands. |
 | `variants`| list | *(Optional)* This options allows the specification of one or more alternative configurations for the mnemonic. This is useful when a different instruction byte code prefix should be emitted for a certain operand signature. The value of this key is a list, and each list element is another instruction configuration with `bytecode` and `operands` as specified above. Variant configurations are processed if the operands do not match the main configurations, and then each variant configuration is processed in order present in the list, using the first match found to generate the byte code. Variant dictionaries may also include `mnemonic_decorator`, which makes the decorator part of the mnemonic itself (for example `m+` or `++inc`). |
 | `documentation` | dictionary | _(Optional)_ Provides documentation for the instruction. Contains:<br><ul><li>`category` - Instruction category label used to group documentation.</li><li>`title` - Short title or summary.</li><li>`description` - _Optional_ Detailed description (Markdown allowed).</li><li>`modifies` - _Optional_ Array of modification entries. Each entry is a dictionary with the following keys:<ul><li>exactly one of `register`, `memory`, or `flag`, followed by the value/location that is being modified. For `register`, use key entries from the `general.registers` section, and `flag` should use entries from the `general.flags` section.</li><li>`description` - a short description of the change being made.</li></ul></li><li>`examples` - _Optional_ Array of instruction usage examples. Each example is a dictionary with `title`, optional `description` (Markdown allowed), and `code` containing the assembly snippet.</li><li>`cycles` - _Optional_ The integer number of clock cycles this instruction takes.</ul> |
-| `flow_effects` | dictionary | _(Optional)_ Maps declared flow-counter class names to constant integer deltas. Root metadata is inherited by variants unless a selected variant overrides it. A class with a custom `source` reads that field instead. Instruction macros cannot declare this metadata. |
-| `flow_transfer` | string | _(Optional outside flow analysis)_ Assembly control-flow classification. Every instruction selected inside an M2 tracking region must declare this explicitly. M2 can analyze only `none`; encountering another classification while tracking reports that path analysis is unavailable. |
+| `flow_effects` | dictionary | _(Optional)_ Maps declared flow-counter class names to integer deltas or supported operand expressions such as `-ARG(0)`. Root metadata is inherited by variants unless a selected variant overrides it. A class with a custom `source` reads that field instead. Instruction macros cannot declare this metadata. |
+| `flow_terminal` | dictionary | _(Optional)_ Maps declared flow-counter class names to `before_effect` or `after_effect` terminal reconciliation. The former checks and closes before the physical instruction delta; the latter applies the delta before checking and closing. |
+| `flow_transfer` | string | _(Optional outside flow analysis)_ Assembly control-flow classification. Every selected instruction on a live tracking path must declare this explicitly. The analyzer supports `none` and `return` when the active class is also mapped by `flow_terminal`; broader control-flow analysis is not yet available. |
 
 Instruction variants may also include their own `documentation` block. Variant-level documentation uses the same schema as the top-level instruction documentation and applies only to that operand signature.
 
