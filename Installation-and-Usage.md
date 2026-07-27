@@ -136,6 +136,7 @@ Supported options to the `compile` command are:
 * `--pretty-print-output` - If pretty-print is enabled, this specifies the output file. Defaults to `stdout`.
 * `--verbose`/`-v` - Verbose output. Can be repeated for higher levels of verbosity, for example, `-vvv` will have a more verbose output than `-v`.
 * `--warnings-as-errors`/`-W` - Treat warnings as errors and stop compilation. This only affects user-code warnings, not ISA configuration deprecation warnings.
+* `--static-analysis`/`-a` or `--no-static-analysis`/`-A` - Enable or disable assembly-time static analysis. Static analysis is enabled by default. When disabled, analysis-only annotations such as `#track` and `#endtrack` are ignored and emit no diagnostics. A fixed-width operand or data value that depends on `COUNTER()` still fails because the assembler will not guess an analysis-derived value.
 * `--include-path`/`-I` - Include a specific directory in the search path for `#include` files in addition to the default search directory (the containing directory of the target assembly file). **Can be specified multiple times.**
 * `--macro-symbol`/`-D` - A preprocessor macro symbol definition. Can either be just the symbol name, in which case the value of an empty string is assumed, or a `<symbol-name>=<macro-value>` formatted definition. **Can be specified multiple times.** Not suitable for complex macro definitions; these should be done in code.
 

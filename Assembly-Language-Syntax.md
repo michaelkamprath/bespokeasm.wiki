@@ -76,6 +76,9 @@ Numeric expressions that can be resolved at compile time are supported. A numeri
 | `<<` | Left shift | Shifts the bits of the value left of the operator left the number of times given by the value right of the operator. |
 | `BYTEx(..)` | Byte value | Returns the value of the `x`-th byte of the expression contained in parenthesis. The `x` can only be a single digit, so `BYTE0(..)` through `BYTE9(..)` are allowed. Uses 0-based indexing where 0 is least significant byte regardless of endian setting. |
 | `LSB(..)` | LSB | Equivalent to `BYTE0(..)` |
+| `COUNTER(name)` | Flow-counter value | When the ISA enables flow counters and `name` is actively tracked, returns its current scalar value before the effect of the instruction containing the expression. The M2 straight-line analyzer allows it only in fixed-width instruction operands and fixed-size data values. |
+| `COORDINATE(name, offset)` | Flow-counter coordinate | Identifies the physical position addressed as `name + offset` at the declaration point. It is valid only as the complete right-hand side of a `:=` counter-coordinate declaration. |
+| `OFFSET(coordinate)` | Current coordinate offset | Returns the current offset from the active scalar counter to a symbol previously declared with `:= COORDINATE(...)`. The argument must be a counter-coordinate symbol, not an ordinary label or constant. |
 | `(..)` | Grouping | Parentheses must be paired. |
 
 Note that numeric expressions are not the same thing as an offset for a register indirect [addressing mode](#addressing-modes), though the offset value can be expressed as a numeric expression.
@@ -84,13 +87,19 @@ Note that numeric expressions are not the same thing as an offset for a register
 The ASCII value of a single character may be used as an integer anywhere a numeric expression is allowed. Indicate a character ordinal by bounding the character with single quotes `'`. This does not work for multiple characters, nor with double quotes `"`.
 
 ## Labels
-A label is a string resolved at compile time to a specific numeric value. Labels can use alphanumeric characters and underscores `_`, but cannot start with a number. All labels must be unique. A label cannot have the same name as any directive, and non-register labels cannot share a name with a register label.
+A label is a symbol resolved at compile time to a specific numeric value. BespokeASM uses one canonical ASCII symbol-name grammar for address labels, constants, operand labels, and flow-counter coordinates:
+
+* A global name begins with a letter and continues with letters, digits, or underscores, such as `loop`, `value_2`, or `A`.
+* A file-scoped name begins with exactly one underscore and has at least one following letter, digit, or underscore, such as `_helper` or `_2`.
+* A local name begins with a period and has at least one following letter, digit, or underscore, such as `.loop` or `.1`.
+
+A bare `_` or `.`, a name beginning with two underscores, a global name beginning with a number, punctuation other than the scope prefix, and non-ASCII letters are invalid. Symbol names are case-sensitive, and a symbol cannot use an assembler keyword. Address labels, constants, and operand labels cannot share a name with a register label.
 
 ### Label Types
 #### Address Label
 An address label represents a specific address in the byte sequence being assembled. It does not generate byte code on its own, but can be used as an instruction argument. The address is implied by its position in the code.
 
-A label is any case-sensitive alphanumeric string immediately preceding a colon `:`. Only one label is allowed per line, but a label can be followed by a directive or instruction on the same line. For example:
+An address-label definition is a valid symbol name immediately followed by a colon `:`. Only one label is allowed per line, but a label can be followed by a directive or instruction on the same line. For example:
 ```asm
 a_label: .byte $22        ; directive on same line as label
 ```
@@ -103,7 +112,7 @@ constant_var = 10204
 constant_var EQU 10204
 ```
 
-Constants may be assigned either numeric literals or any numeric expression resolvable at compile time (including other labels). Constant labels are case-sensitive.
+Constants may be assigned either numeric literals or any numeric expression resolvable at compile time (including other labels). Constants use the same global, file, local, and named-scope rules as address labels.
 
 #### Register Labels
 A register label is defined in the [instruction set configuration file](./Instruction-Set-Configuration-File). It represents hardware registers in instruction operands. Address and constant labels cannot use a string declared as a register label.
@@ -166,7 +175,7 @@ MOV @dst_arg: target_addr, [@src_ptr: source_addr]
 Both address labels and constant labels can be defined to be applicable only in a given scope. A scope defines to what extent a label is visible and usable by other lines of code. The allowed scopes are:
 
 * **Global** - Visible everywhere. These labels are not prefixed with a `.` or `_`.
-* * **Named** - User-defined scopes with custom prefixes that can be shared across files. See [Named Label Scopes](#named-label-scopes).
+* **Named** - User-defined scopes with custom prefixes that can be shared across files. See [Named Label Scopes](#named-label-scopes).
 * **File** - Visible only in the same file. Use a leading `_` to indicate file scope.
 * **Local** - Visible only between two non-local labels in the same file, or between a non-local label and an `.org` directive, or between a non-local label and the end of file. Use a leading `.` to indicate local scope.
   * Local labels cannot be defined before the first non-local label or between a `.org` and a non-local label.
@@ -549,6 +558,102 @@ _Note: The default behavior can be changed by enabling the [`string_byte_packing
 If the features [is enabled for the instruction set](https://github.com/michaelkamprath/bespokeasm/wiki/Instruction-Set-Configuration-File#general), a quoted string using double quotes `"` may be placed anywhere in the assembly code and byte code will be generated based on the UTF8 values of the string's characters follow with the string termination character configured for the ISA.  This effectively allows the creation of a `.cstr` without the `.cstr` directive. Note that single quotes `'` cannot be used for creating embedded strings.
 
 ### Preprocessor
+#### Straight-Line Flow Counters
+
+An ISA may define scalar flow counters for assembly-time checks and compile-time values such as stack-depth balance, stack-slot offsets, or fixed instruction costs. Flow counters are optional: the ISA configuration must contain a [`flow_counters`](./Instruction-Set-Configuration-File#flow-counters) section before this syntax can be used.
+
+The `#track` directive begins a straight-line tracking region and `#endtrack` closes it:
+
+```asm
+#track stack
+push
+load_depth COUNTER(stack)
+pop
+#endtrack stack
+```
+
+Neither directive emits bytecode or consumes an address. `COUNTER(stack)` is evaluated before the effect of the instruction containing it, so the example reads the depth established by `push`. The emitted value is byte-identical to writing the resolved numeric literal by hand.
+
+The available forms are:
+
+```asm
+#track <counter-class>
+#track <counter-class> init=<expression> exit=<expression>
+
+#endtrack <counter-name>
+#endtrack <counter-name> exit=<expression>
+```
+
+For example:
+
+```asm
+#track stack init=1 exit=0
+; ...
+#endtrack stack
+
+#track stack
+; ...
+#endtrack stack exit=0
+```
+
+`init=` overrides the class's configured `default_init`. An explicit `exit=` requires that final value. Without an explicit exit, `exit_policy: balanced` requires the final value to equal the initial value, while `exit_policy: none` performs no equality check.
+
+`init` is an analysis baseline, not the numeric value stored in a hardware stack pointer. For a subroutine stack tracker, `init=0` normally means “no routine-owned stack movement has occurred yet.” Instruction effects then describe relative movement from that entry state.
+
+The M2 analyzer supports one active scalar counter at a time and processes instructions in straight-line source order. Every selected instruction inside the region must declare `flow_transfer: none`; branches, calls, returns, and other transfers cannot yet be analyzed inside the region. Bounds are checked at entry and after every instruction effect. `COUNTER()` and `OFFSET()` are accepted in fixed-width operand and fixed-size data-value expressions, but rejected from layout and instruction-selection contexts such as `.org`, `.align`, `.fill` counts, preprocessor conditions, and ordinary constant assignments.
+
+#### Counter-Coordinate Symbols
+
+A counter-coordinate declaration gives a stable name to a physical position relative to the active scalar counter. The core use case is naming caller-owned stack parameters so that their source expressions remain unchanged when a subroutine pushes or pops local values.
+
+For a Minimal 64x4-style descending stack, assume the return address occupies `sp+1` and `sp+2`, a caller-provided candidate begins at `sp+3`, and its result slot begins at `sp+7`:
+
+```asm
+is_prime32:
+#track stack init=0 exit=0
+.candidate := COORDINATE(stack, 3)
+.return_value := COORDINATE(stack, 7)
+
+push4
+lds OFFSET(.candidate)       ; emits the same operand value as `lds 7`
+sts OFFSET(.return_value)    ; emits the same operand value as `sts 11`
+pop4
+#endtrack stack
+rts
+```
+
+At entry, both declarations describe the positions exactly as the programmer sees them: `sp+3` and `sp+7`. `#track stack init=0` does not turn `COORDINATE(stack, 3)` into `0+3` as an absolute stack-pointer value. Zero is only the baseline for subsequent stack movement. If `push4` has a stack effect of `+4`, the active counter becomes 4 and `OFFSET()` automatically produces 7 and 11. Remove `push4` and `pop4`, and the same `LDS` and `STS` source expressions produce 3 and 7.
+
+For a declaration made when the counter is `Cdecl` with declared offset `D`, the saved coordinate is `Cdecl - D`. A later use computes:
+
+```text
+OFFSET(coordinate) = Cnow - (Cdecl - D)
+                   = D + (Cnow - Cdecl)
+```
+
+That is why a positive stack effect increases the emitted `sp+N` operand while leaving the source-level coordinate name unchanged.
+
+The `:=` declaration is immutable, emits no bytecode, and consumes no address space. Coordinate names use the same symbol scopes as labels and constants: global (`name`), file (`_name`), local (`.name`), and active named scopes. Coordinates retain their own type and are not exposed as ordinary numeric labels; use `OFFSET(.candidate)`, not `.candidate`, to obtain the current offset. A local coordinate cannot appear before its owning non-local label or after `.org` before a new non-local label.
+
+The right side must be exactly `COORDINATE(counter, offset)`. The offset is an ordinary compile-time scalar expression and directly describes how the location is addressed at the declaration point:
+
+```asm
+.slot := COORDINATE(stack, 0) ; current top of stack
+.arg := COORDINATE(stack, 3) ; location currently addressed as sp+3
+```
+
+The counter class controls which address directions are physically meaningful through `coordinate_offsets`: `positive` permits positive offsets, `negative` permits negative offsets, and `both` permits either nonzero sign. The independent `allow_zero_offset` boolean controls zero and defaults to `true`. For example, a descending stack such as Minimal 64x4 can use `positive` with `allow_zero_offset: false`, because its live values are addressed as `sp+N` while `sp-5` and `sp+0` are outside the valid stack region.
+
+The offset expression may use ordinary compile-time constants, but not flow functions or another counter coordinate. Forms such as `.x := 4`, `.x := COUNTER(stack)`, `.x := 2 * COUNTER(stack)`, and `.x := COORDINATE(stack, COUNTER(other))` are errors. Counter coordinates are distinct from ordinary `=` / `EQU` constants, and only a coordinate declared with `:=` may be passed to `OFFSET()`.
+
+Coordinates model the identity of a run-time slot, not just its numeric position. For positive declaration offsets, lowering the counter across the saved coordinate permanently invalidates it; for negative offsets, the direction is reversed. When `allow_zero_offset` is false, reaching zero invalidates the coordinate, while an enabled zero remains live until the counter crosses beyond it. Moving back to the same value does not resurrect a crossed slot, and a later `OFFSET()` reference is an error.
+
+Coordinates belong to the particular `#track` instance in which they were declared. Closing and reopening a counter with the same name does not make an earlier coordinate reusable.
+
+In M2, an `RTS`-style instruction must remain outside the tracking region, as shown above. The routine-owned stack movement must return to its expected exit value before `#endtrack`; the physical return-address pull performed by `rts` is therefore not included in this region. Terminal reconciliation around return instructions is a later flow-analysis capability.
+
+Static analysis is enabled by default and can be selected explicitly with `--static-analysis` / `-a`. With `--no-static-analysis` / `-A`, well-formed flow directives and unused `:=` declarations are ignored. Any emitted operand or data value that requires `COUNTER()`, `OFFSET()`, or an ignored coordinate is rejected rather than assigned a fallback value. Ignored coordinate declarations do not reserve or shadow ordinary symbols. With analysis enabled, using flow syntax against an ISA that has no `flow_counters` section is an error.
+
 #### Include Other Files
 Additional assembly files other than the target file indicated in the command invocation can be included in the compilation. This is done with the `#include` preprocessor directive. The specific format is:
 ```asm
