@@ -76,7 +76,7 @@ Numeric expressions that can be resolved at compile time are supported. A numeri
 | `<<` | Left shift | Shifts the bits of the value left of the operator left the number of times given by the value right of the operator. |
 | `BYTEx(..)` | Byte value | Returns the value of the `x`-th byte of the expression contained in parenthesis. The `x` can only be a single digit, so `BYTE0(..)` through `BYTE9(..)` are allowed. Uses 0-based indexing where 0 is least significant byte regardless of endian setting. |
 | `LSB(..)` | LSB | Equivalent to `BYTE0(..)` |
-| `COUNTER(name)` | Flow-counter value | When the ISA enables flow counters and `name` is actively tracked, returns its current scalar value before the effect of the instruction containing the expression. It is allowed only in fixed-width instruction operands and fixed-size data values. |
+| `COUNTER(name)` | Flow-counter value | When the ISA enables flow counters and `name` is actively tracked, returns its current scalar value before the effect of the instruction containing the expression. It is allowed in fixed-width instruction operands, fixed-size data values, and flow directives such as `#assert`, `#set`, and `#resume`. |
 | `COORDINATE(name, offset)` | Flow-counter coordinate | Identifies the physical position addressed as `name + offset` at the declaration point. It is valid only as the complete right-hand side of a `:=` counter-coordinate declaration. |
 | `OFFSET(coordinate)` | Current coordinate offset | Returns the current offset from the active scalar counter to a symbol previously declared with `:= COORDINATE(...)`. The argument must be a counter-coordinate symbol, not an ordinary label or constant. |
 | `(..)` | Grouping | Parentheses must be paired. |
@@ -558,9 +558,35 @@ _Note: The default behavior can be changed by enabling the [`string_byte_packing
 If the features [is enabled for the instruction set](https://github.com/michaelkamprath/bespokeasm/wiki/Instruction-Set-Configuration-File#general), a quoted string using double quotes `"` may be placed anywhere in the assembly code and byte code will be generated based on the UTF8 values of the string's characters follow with the string termination character configured for the ISA.  This effectively allows the creation of a `.cstr` without the `.cstr` directive. Note that single quotes `'` cannot be used for creating embedded strings.
 
 ### Preprocessor
+#### Compile-Time Assertions
+
+The general-purpose `#assert` directive stops assembly when a compile-time condition is false. For ordinary preprocessor values, it uses the same condition grammar and symbol-resolution rules as `#if`:
+
+```asm
+#assert <expression>
+#assert <expression> <comparison> <expression-or-string>
+#assert <condition> "error message"
+#assert <condition> <color> "error message"
+```
+
+The one-expression form implies `!= 0`. Comparisons may use `==`, `!=`, `<`, `<=`, `>`, or `>=`, and operands may contain `#define`/command-line macros or the built-in language and BespokeASM version symbols. A passing assertion is silent. Without a custom message, a failed assertion reports the condition that failed.
+
+`#if` and `#elif` retain their existing conditional-compilation role. They cannot use flow-counter values or any other static-analysis result: static analysis occurs after conditional compilation has selected the source, and analysis must never control source inclusion, instruction selection, layout, or emitted size. `#assert` validates the selected program without selecting it.
+
+The optional color names are the same as for [`#print`](#compile-time-printing): `black`, `red`, `green`, `yellow`, `blue`, `magenta`, `cyan`, and `white`.
+
+```asm
+#define BUFFER_SIZE 32
+#assert BUFFER_SIZE >= 16
+#assert BUFFER_SIZE <= 64 red "BUFFER_SIZE exceeds the supported range"
+#assert __LANGUAGE_VERSION_MAJOR__ >= 1 "language version is too old"
+```
+
+`#assert` is related to, but not a replacement for, [`#require`](#require-language-version). `#require` is restricted to language/BespokeASM compatibility: its symbol form requires built-in version symbols, its legacy quoted form names the required ISA language and optionally constrains its semantic version, and its diagnostics describe compatibility failures. `#assert` accepts arbitrary preprocessor invariants, offers a custom message/color, and can also validate flow values. The directives intentionally overlap for simple built-in version comparisons, but `#require` communicates an external compatibility contract while `#assert` checks an internal source invariant.
+
 #### Straight-Line Flow Counters
 
-An ISA may define scalar flow counters for assembly-time checks and compile-time values such as stack-depth balance, stack-slot offsets, or fixed instruction costs. Flow counters are optional: the ISA configuration must contain a [`flow_counters`](./Instruction-Set-Configuration-File#flow-counters) section before this syntax can be used. The flow-specific names `track`, `endtrack`, `COUNTER`, `COORDINATE`, and `OFFSET` are reserved only for flow-enabled ISAs; an ISA without that section may continue using them as ordinary symbols or configured mnemonics.
+An ISA may define scalar flow counters for assembly-time checks and compile-time values such as stack-depth balance, stack-slot offsets, or fixed instruction costs. Flow counters are optional: the ISA configuration must contain a [`flow_counters`](./Instruction-Set-Configuration-File#flow-counters) section before this syntax can be used. The flow-specific names `track`, `endtrack`, `set`, `suspend`, `resume`, `COUNTER`, `COORDINATE`, and `OFFSET` are reserved only for flow-enabled ISAs; an ISA without that section may continue using them as ordinary symbols or configured mnemonics. `assert` is always reserved because [`#assert`](#compile-time-assertions) is a general preprocessor directive.
 
 The `#track` directive begins a straight-line tracking region and `#endtrack` closes it:
 
@@ -578,7 +604,7 @@ The available forms are:
 
 ```asm
 #track <counter-class>
-#track <counter-class> mode=<entry-mode> init=<expression> exit=<expression>
+#track <counter-class> as=<counter-name> mode=<entry-mode> init=<expression> exit=<expression>
 
 #endtrack <counter-name>
 #endtrack <counter-name> exit=<expression>
@@ -596,11 +622,43 @@ For example:
 #endtrack stack exit=0
 ```
 
-`mode=` selects a named convention from the class's configured `entry_modes`. Explicit `init=` and `exit=` values override values supplied by that mode. Without a mode or explicit initial value, `default_init` is used. Without an explicit or mode-provided exit, `exit_policy: balanced` requires the final value to equal the resolved initial value, while `exit_policy: none` performs no equality check.
+`as=` gives the instance a distinct name; without it, the class name is used. This permits multiple instances of the same class to overlap. `mode=` selects a named convention from the class's configured `entry_modes`. Explicit `init=` and `exit=` values override values supplied by that mode. Without a mode or explicit initial value, `default_init` is used. Without an explicit or mode-provided exit, `exit_policy: balanced` requires the final value to equal the resolved initial value, while `exit_policy: none` performs no equality check.
 
 `init` is an analysis baseline, not the numeric value stored in a hardware stack pointer. For a subroutine stack tracker, `init=0` normally means “no routine-owned stack movement has occurred yet.” Instruction effects then describe relative movement from that entry state.
 
-Flow-counter analysis supports one active scalar counter at a time and processes instructions in straight-line source order. Every selected instruction on the live path must declare `flow_transfer`. Ordinary instructions use `none`; an unconditional return may appear inside the region when it maps the active class in `flow_terminal`. Branches, calls, and other transfers are not supported inside a live tracking region, so end a jumped-to region with a reachable `#endtrack` before its outgoing jump. Bounds are checked at entry and after every applied instruction effect. `COUNTER()` and `OFFSET()` are accepted in fixed-width operand and fixed-size data-value expressions, but rejected from layout and instruction-selection contexts such as `.org`, `.align`, `.fill` counts, preprocessor conditions, and ordinary constant assignments.
+Flow-counter analysis supports multiple active scalar counters and processes instructions in straight-line source order. Every instruction updates each live, non-suspended instance independently using that instance's configured class. Every selected instruction on the live path must declare `flow_transfer`. Ordinary instructions use `none`; an unconditional return may appear inside the region when it maps an active class in `flow_terminal`. Branches, calls, and other transfers are not supported inside a live tracking region, so end a jumped-to region with reachable `#endtrack` directives before its outgoing jump. Bounds are checked at entry and after every applied instruction effect. `COUNTER()` and `OFFSET()` are accepted in fixed-width operands, fixed-size data values, and the manual-control directives below, but rejected from layout and instruction-selection contexts such as `.org`, `.align`, `.fill` counts, preprocessor conditions, and ordinary constant assignments.
+
+Named counter instances can create overlapping measurement windows:
+
+```asm
+#track cycles as=outer init=0
+nop
+#track cycles as=inner init=0
+nop
+#endtrack inner exit=1
+nop
+#endtrack outer exit=3
+```
+
+Each `nop` contributes to every cycle counter active at that line. Closing `inner` does not change `outer`.
+
+Manual control uses the effective counter instance name:
+
+```asm
+#assert <counter-name> <comparison> <expression>
+#assert COUNTER(<counter-name>) <comparison> <expression>
+#assert COUNTER(<counter-name>) <comparison> <expression> "message"
+#assert COUNTER(<counter-name>) <comparison> <expression> <color> "message"
+#set <counter-name> = <expression>
+#suspend <counter-name>
+#resume <counter-name> = <expression>
+```
+
+The general [`#assert`](#compile-time-assertions) directive also accepts `COUNTER()` and `OFFSET()` operands in a flow-enabled ISA. The bare-counter form remains shorthand for `COUNTER(<counter-name>)` when the otherwise-undefined left name is an active scalar counter. Prefer the explicit `COUNTER()` form where a name could be confused with a preprocessor macro. A false comparison reports a flow error, using the optional plain or colored message when supplied; a true comparison leaves the counter unchanged. Flow-dependent assertions are ignored under `--no-static-analysis`, while general assertions remain active.
+
+`#set` re-anchors only the named scalar counter to a programmer-supplied value.
+
+`#suspend` marks one counter indeterminate across a straight-line span. Instruction effects, bounds checks, and coordinate-liveness updates are paused for that instance while other active counters continue normally. `COUNTER()`, `OFFSET()`, new coordinate declarations, and terminal reconciliation for that counter are errors until it is resumed or explicitly closed. `#resume` restores a programmer-supplied scalar value; a coordinate from the same instance may be named directly to restore its saved scalar anchor, as in `#resume stack = .before_variable_span`. Because analysis cannot prove that run-time slots survived the indeterminate span, resumption permanently invalidates coordinates previously declared for that instance.
 
 #### Counter-Coordinate Symbols
 
@@ -691,9 +749,10 @@ Examples:
 
 **Symbol-Based Format:**
 ```asm
-#require symbol-expression comparator symbol-expression
+#require built-in-version-symbol
+#require built-in-version-symbol comparator built-in-version-symbol-or-literal
 ```
-This format uses the same [symbol expression](#language-version-symbols) syntax as compilation control directives and supports built-in version symbols for both the ISA language and BespokeASM itself.
+This compatibility-specific form is restricted to the built-in [language version symbols](#language-version-symbols) and a single comparison with another built-in version symbol or literal. It does not accept user-defined preprocessor macros or general arithmetic; use [`#assert`](#compile-time-assertions) for those invariants. Comparisons involving `__LANGUAGE_VERSION__` or `__BESPOKEASM_VERSION__` use semantic-version ordering, so `1.0.10` is newer than `1.0.2`.
 
 The version check is done at the moment the line with the `#require` preprocessor directive is processed. This means any given code file can have multiple `#require` checks. This is useful if you want to enforce a version range.
 
@@ -740,7 +799,7 @@ The following built-in symbols are available:
 | `__LANGUAGE_VERSION_PATCH__` | The patch version number | `3` |
 | `__BESPOKEASM_VERSION__` | The running BespokeASM version string | `0.7.2` |
 
-These symbols can be used in expressions within `#if`, `#elif`, and `#require` directives to create conditional compilation based on language and tool version. When used in comparisons, language name comparisons are typically done as string comparisons, while version number comparisons are done as numeric/semantic version comparisons.
+These symbols can be used in expressions within `#if`, `#elif`, `#assert`, and `#require` directives to create conditional compilation or enforce compile-time requirements based on language and tool version. When used in comparisons, language name comparisons are typically done as string comparisons, while version number comparisons are done as numeric/semantic version comparisons.
 
 **Examples:**
 ```asm
@@ -795,6 +854,8 @@ Control over which lines of assembly get compiled can be done with the C-like `#
 * `#endif` - Terminates a compilation control block. Must come at the a compilation control block.
 
 A `<symbol-expression>` is an [expression](#numeric-expressions) that uses preprocessor macros, [language version symbols](#language-version-symbols), numeric values, and mathematical operators, but not code labels (address labels, constants, etc). Symbol expressions used in compilation control processor directives must resolve to numeric or string values.
+
+Compilation-control expressions cannot use `COUNTER()`, `OFFSET()`, counter-coordinate symbols, or any other static-analysis result. Static analysis runs after conditional compilation and therefore cannot decide which source is compiled.
 
 > [!IMPORTANT]
 > BespokeASM does not support complex boolean operators (`&&`, `||`) or parentheses for grouping within individual `#if` or `#elif` directives. Each directive can only contain a single comparison. To achieve complex conditional logic, use nested `#if` blocks as shown in the examples above.
