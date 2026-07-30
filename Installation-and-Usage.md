@@ -159,6 +159,27 @@ Example:
 bespokeasm docs -c examples/slu4-minimal-cpu/slu4-minimal-cpu.yaml
 ```
 
+### Flow Counters in Generated Documentation
+
+For an ISA that declares `flow_counters`, generated documentation includes a
+**Flow Counters** section between Operand Sets and Instructions. It summarizes
+each counter class's configured contract, entry modes, and the instructions
+that perform terminal reconciliation. The class properties also identify
+memory-mapped addresses whose writes invalidate a counter.
+
+Instruction **Modifies** tables also include generated `Counter` rows. These
+rows report nonzero instruction effects, terminal reconciliation, and declared
+caller-visible call effects, plus direct or watched-write counter invalidation.
+They are derived from the effective instruction and variant metadata,
+including custom counter `source` fields, so they remain consistent with
+static analysis.
+Operand-dependent effects are shown as their configured expressions, such as
+`-ARG(0)`. Edge-dependent effects use named outcomes in declaration order, such
+as `taken +3 / fall-through +2`.
+
+ISAs without a `flow_counters` section do not receive the section or generated
+Counter rows.
+
 ---
 
 ## Installing Language Extensions

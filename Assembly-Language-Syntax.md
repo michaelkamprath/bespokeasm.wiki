@@ -584,11 +584,11 @@ The optional color names are the same as for [`#print`](#compile-time-printing):
 
 `#assert` is related to, but not a replacement for, [`#require`](#require-language-version). `#require` is restricted to language/BespokeASM compatibility: its symbol form requires built-in version symbols, its legacy quoted form names the required ISA language and optionally constrains its semantic version, and its diagnostics describe compatibility failures. `#assert` accepts arbitrary preprocessor invariants, offers a custom message/color, and can also validate flow values. The directives intentionally overlap for simple built-in version comparisons, but `#require` communicates an external compatibility contract while `#assert` checks an internal source invariant.
 
-#### Straight-Line Flow Counters
+#### Flow Counters
 
-An ISA may define scalar flow counters for assembly-time checks and compile-time values such as stack-depth balance, stack-slot offsets, or fixed instruction costs. Flow counters are optional: the ISA configuration must contain a [`flow_counters`](./Instruction-Set-Configuration-File#flow-counters) section before this syntax can be used. The flow-specific names `track`, `endtrack`, `set`, `suspend`, `resume`, `COUNTER`, `COORDINATE`, and `OFFSET` are reserved only for flow-enabled ISAs; an ISA without that section may continue using them as ordinary symbols or configured mnemonics. `assert` is always reserved because [`#assert`](#compile-time-assertions) is a general preprocessor directive.
+An ISA may define scalar flow counters for assembly-time checks and compile-time values such as stack-depth balance, stack-slot offsets, or fixed instruction costs. Flow counters are optional: the ISA configuration must contain a [`flow_counters`](./Instruction-Set-Configuration-File#flow-counters) section before this syntax can be used. The flow-specific names `track`, `endtrack`, `entry`, `set`, `suspend`, `resume`, `COUNTER`, `COORDINATE`, and `OFFSET` are reserved only for flow-enabled ISAs; an ISA without that section may continue using them as ordinary symbols or configured mnemonics. `assert` is always reserved because [`#assert`](#compile-time-assertions) is a general preprocessor directive.
 
-The `#track` directive begins a straight-line tracking region and `#endtrack` closes it:
+The `#track` directive begins a lexical tracking region and `#endtrack` closes it:
 
 ```asm
 #track stack
@@ -604,10 +604,13 @@ The available forms are:
 
 ```asm
 #track <counter-class>
-#track <counter-class> as=<counter-name> mode=<entry-mode> init=<expression> exit=<expression>
+#track <counter-class> as=<counter-name> mode=<entry-mode> init=<expression> exit=<expression> min=<expression> max=<expression>
 
 #endtrack <counter-name>
 #endtrack <counter-name> exit=<expression>
+
+#entry <counter-name>
+#entry <counter-name> value=<expression>
 ```
 
 For example:
@@ -624,9 +627,43 @@ For example:
 
 `as=` gives the instance a distinct name; without it, the class name is used. This permits multiple instances of the same class to overlap. `mode=` selects a named convention from the class's configured `entry_modes`. Explicit `init=` and `exit=` values override values supplied by that mode. Without a mode or explicit initial value, `default_init` is used. Without an explicit or mode-provided exit, `exit_policy: balanced` requires the final value to equal the resolved initial value, while `exit_policy: none` performs no equality check.
 
+`min=` and `max=` declare **instance bounds** on the counter, enforced everywhere the class's `min_value`/`max_value` bounds are — every instruction effect, `#set`, `#resume`, `#entry` root value, and the resolved initial value — and independently per instance. They exist for machines whose real limit is a property of the *program's* memory map rather than the hardware: on a RAM-stack machine the ISA author cannot know how deep a particular program may push, but the program does. The bound values are ordinary compile-time expressions and accept every compile-time constant kind, including address labels, so the bound can derive from the program's own memory-map symbols and stay correct as the layout changes — for example `#track stack max=STACK_TOP - heap_end`. Instance bounds may only *tighten* class bounds: the effective bound is the more restrictive of the two, and declaring an instance bound looser than a declared class bound is an error on the `#track` line.
+
 `init` is an analysis baseline, not the numeric value stored in a hardware stack pointer. For a subroutine stack tracker, `init=0` normally means “no routine-owned stack movement has occurred yet.” Instruction effects then describe relative movement from that entry state.
 
-Flow-counter analysis supports multiple active scalar counters and processes instructions in straight-line source order. Every instruction updates each live, non-suspended instance independently using that instance's configured class. Every selected instruction on the live path must declare `flow_transfer`. Ordinary instructions use `none`; an unconditional return may appear inside the region when it maps an active class in `flow_terminal`. Branches, calls, and other transfers are not supported inside a live tracking region, so end a jumped-to region with reachable `#endtrack` directives before its outgoing jump. Bounds are checked at entry and after every applied instruction effect. `COUNTER()` and `OFFSET()` are accepted in fixed-width operands, fixed-size data values, and the manual-control directives below, but rejected from layout and instruction-selection contexts such as `.org`, `.align`, `.fill` counts, preprocessor conditions, and ordinary constant assignments.
+Flow-counter analysis follows direct conditional and unconditional branches, verifies every return path independently, and requires the same scalar value whenever paths rejoin. A loop is therefore accepted when its body has a net-zero effect and rejected at its header when each iteration changes the counter. Every instruction updates each live, non-suspended instance independently using that instance's configured class. Every selected instruction on a reachable tracked path must declare `flow_transfer`; ordinary instructions use `none`, direct branches use `conditional` or `unconditional`, calls use `call`, and an unconditional return uses `return`. No control-flow edge may enter a region after its `#track`, leave it before a terminal or `#endtrack`, or jump across its `#endtrack`; those are region-boundary errors. Indirect transfers inside a region are rejected because their target set is unknown. Bounds are checked at entry and after every applied instruction effect. `COUNTER()` and `OFFSET()` are accepted in fixed-width operands, fixed-size data values, and the manual-control directives below, but rejected from layout and instruction-selection contexts such as `.org`, `.align`, `.fill` counts, preprocessor conditions, and ordinary constant assignments.
+
+`#entry` declares that the next compilable address label is also an execution root within the current lexical region. Blank and comment-only lines may intervene. Use an explicit value for a label that is otherwise unreachable:
+
+```asm
+#track stack
+jmp main
+
+#entry stack value=0
+interrupt_entry:
+    ; analyzed independently with stack=0
+    return_from_subroutine
+
+main:
+    return_from_subroutine
+#endtrack stack
+```
+
+Without `value=`, the label must already have one unique incoming state; the declaration makes that state an explicit root and suppresses the potential-external-entry warning. Consecutive `#entry` directives attach to the same label so all concurrently tracked counters can be declared together. Repeating a counter in one group, inserting another compilable construct before the label, omitting the label, or omitting `value=` for an unreachable/conflicting entry is an error. A global, file-scoped, or named-scope label inside a region warns when it exposes a non-entry or unreachable state; local labels beginning with `.` are control-flow details and do not warn.
+
+A tail call closes the current routine's region before its unconditional jump. This verifies that routine-owned state is balanced while leaving caller-owned return state for the destination routine:
+
+```asm
+#track stack mode=called
+process_fast:
+    ; balanced body
+#endtrack stack exit=0
+    jmp process_common
+```
+
+Keeping the region open across the jump is a region-boundary error. Likewise, a direct call into another tracked region must target that region's initial entry or a label declared with `#entry`; it cannot enter the middle of the region.
+
+An `.org` or memory-zone change automatically closes every active flow region at that physical-layout boundary. Each live path receives its exit check and a flow warning is emitted; warnings-as-errors can make that warning fatal. A branch cannot use relocation to cross the closed region boundary.
 
 Named counter instances can create overlapping measurement windows:
 
@@ -660,7 +697,27 @@ The general [`#assert`](#compile-time-assertions) directive also accepts `COUNTE
 
 Flow constructs distinguish two operand kinds, uniformly in every context — directives, instruction operands, data values, and `:=` declarations. *Name operands* are literal identifiers naming flow entities and are never preprocessor-substituted: the counter or class name of every directive, the `as=` and `mode=` parameter values, the argument of `COUNTER()` and `OFFSET()`, and the first (counter) argument of `COORDINATE()`. *Value operands* — `init=`/`exit=` values, the right-hand sides of `#set` and `#resume`, both `#assert` operands, and the second (offset) argument of `COORDINATE()` — are ordinary compile-time expressions and accept every compile-time constant kind: assembler `=`/`EQU` constants, address labels, `#define` preprocessor macros, and ISA-configuration predefined constants, plus the permitted flow forms (`COUNTER()` of an active counter; for `#resume`, a counter-coordinate symbol). Flow operator calls must be written whole: a macro value may *be* a complete flow expression such as `COUNTER(stack)`, but a call may not be assembled from separate expansion fragments (`#define FLOW_FN COUNTER` used as `FLOW_FN(stack)`) — that form is rejected at its point of use. A flow keyword used as a plain value outside call position remains an ordinary identifier, as on ISAs that do not enable flow counters.
 
-`#suspend` marks one counter indeterminate across a straight-line span. Instruction effects, bounds checks, and coordinate-liveness updates are paused for that instance while other active counters continue normally. `COUNTER()`, `OFFSET()`, new coordinate declarations, and terminal reconciliation for that counter are errors until it is resumed or explicitly closed. `#resume` restores a programmer-supplied scalar value; a coordinate from the same instance may be named directly to restore its saved scalar anchor, as in `#resume stack = .before_variable_span`. Because analysis cannot prove that run-time slots survived the indeterminate span, resumption permanently invalidates coordinates previously declared for that instance.
+`#suspend` marks one counter indeterminate across a span, including branchy run-time-length loops. Instruction effects, bounds checks, and coordinate-liveness updates are paused for that instance while other active counters continue normally. `COUNTER()`, `OFFSET()`, new coordinate declarations, and terminal reconciliation for that counter are errors until it is resumed or explicitly closed. `#resume` restores a programmer-supplied scalar value; a coordinate from the same instance may be named directly to restore its saved scalar anchor, as in `#resume stack = .before_variable_span`. Because analysis cannot prove that run-time slots survived the indeterminate span, resumption permanently invalidates coordinates previously declared for that instance.
+
+An ISA may also declare memory-mapped state addresses that invalidate a counter
+when written. For example, directly storing a new value in the address that
+holds a stack pointer bypasses the ordinary push/pop effects, so an active
+stack counter becomes indeterminate after that store. The listing shows the
+transition to `?`, existing coordinates are invalidated immediately, and the
+same restrictions as `#suspend` apply until an explicit `#resume` supplies the
+new scalar value. A run-time write target is treated conservatively as a
+possible match. This behavior also works through macros because the analyzer
+uses the concrete instructions in each macro expansion.
+
+An instruction can also be configured to invalidate a counter directly when
+it replaces the physical anchor without a memory write. For example, an
+instruction that loads a new value into a stack-pointer register makes the
+stack counter indeterminate after that instruction. It produces the same
+transition to `?`, coordinate invalidation, and `#resume` requirement as the
+watched-address form. This behavior also propagates through instruction
+macros. In both invalidation forms, diagnostics issued while the counter is
+indeterminate identify the invalidating write or instruction and its source
+line, so the site that requires the `#resume` re-anchor is easy to find.
 
 #### Counter-Coordinate Symbols
 
@@ -713,6 +770,8 @@ Coordinates belong to the particular `#track` instance in which they were declar
 An instruction that returns control to its caller by restoring an execution address saved on the stack normally uses `flow_terminal.stack: before_effect`. It checks that routine-owned movement has returned to the mode's exit value—zero above—then closes that execution path without applying the instruction's consumption of the stack-saved return address inside the routine-owned counter. `#endtrack` after the terminal remains useful as a lexical delimiter and does not repeat the exit check. A terminal-closed region may instead end at EOF.
 
 Static analysis is enabled by default and can be selected explicitly with `--static-analysis` / `-a`. With `--no-static-analysis` / `-A`, well-formed flow directives and unused `:=` declarations are ignored. Malformed flow directives remain syntax errors in either mode; syntactically valid parameters intended for a later analysis capability may be ignored while analysis is disabled. Any emitted operand or data value that requires `COUNTER()`, `OFFSET()`, or an ignored coordinate is rejected rather than assigned a fallback value. Ignored coordinate declarations do not reserve or shadow ordinary symbols. With analysis enabled, using flow syntax against an ISA that has no `flow_counters` section is an error.
+
+When pretty-printing in `listing` format, analyzed source includes a `flow` column showing input-to-output changes such as `stack=0 → 1`. Opening and closing use the symmetric forms `stack=entry → 0` and `stack=0 → exit`; suspending, watched-address invalidation, and resuming a counter are shown as transitions too, with `?` representing an indeterminate value. Rows that do not change any flow counter leave the column blank. This makes instruction effects directly inspectable without changing emitted bytecode.
 
 #### Include Other Files
 Additional assembly files other than the target file indicated in the command invocation can be included in the compilation. This is done with the `#include` preprocessor directive. The specific format is:
