@@ -569,7 +569,7 @@ The general-purpose `#assert` directive stops assembly when a compile-time condi
 #assert <condition> <color> "error message"
 ```
 
-The one-expression form implies `!= 0`. Comparisons may use `==`, `!=`, `<`, `<=`, `>`, or `>=`, and operands may contain `#define`/command-line macros or the built-in language and BespokeASM version symbols. A passing assertion is silent. Without a custom message, a failed assertion reports the condition that failed.
+The one-expression form implies `!= 0`. Comparisons may use `==`, `!=`, `<`, `<=`, `>`, or `>=`, and operands may contain `#define`/command-line macros or built-in preprocessor symbols. A passing assertion is silent. Without a custom message, a failed assertion reports the condition that failed.
 
 `#if` and `#elif` retain their existing conditional-compilation role. They cannot use flow-counter values or any other static-analysis result: static analysis occurs after conditional compilation has selected the source, and analysis must never control source inclusion, instruction selection, layout, or emitted size. `#assert` validates the selected program without selecting it.
 
@@ -586,7 +586,7 @@ The optional color names are the same as for [`#print`](#compile-time-printing):
 
 #### Flow Counters
 
-An ISA may define scalar flow counters for assembly-time checks and compile-time values such as stack-depth balance, stack-slot offsets, or fixed instruction costs. Flow counters are optional: the ISA configuration must contain a [`flow_counters`](./Instruction-Set-Configuration-File#flow-counters) section before this syntax can be used. The flow-specific names `track`, `endtrack`, `entry`, `set`, `suspend`, `resume`, `COUNTER`, `COORDINATE`, and `OFFSET` are reserved only for flow-enabled ISAs; an ISA without that section may continue using them as ordinary symbols or configured mnemonics. `assert` is always reserved because [`#assert`](#compile-time-assertions) is a general preprocessor directive.
+An ISA may define scalar flow counters for assembly-time checks and compile-time values such as stack-depth balance, stack-slot offsets, or fixed instruction costs. Flow counters are optional: the ISA configuration must contain a [`flow_counters`](./Instruction-Set-Configuration-File#flow-counters) section before this syntax can be used. The flow-specific names `track`, `endtrack`, `entry`, `set`, `suspend`, `resume`, `COUNTER`, `COORDINATE`, and `OFFSET` are reserved only for flow-enabled ISAs; an ISA without that section may continue using them as ordinary symbols or configured mnemonics. `assert` is always reserved because [`#assert`](#compile-time-assertions) is a general preprocessor directive. `__FLOW_COUNTERS_AVAILABLE__` is also always reserved because it is the built-in capability probe used to determine whether the gated syntax is available.
 
 The `#track` directive begins a lexical tracking region and `#endtrack` closes it:
 
@@ -691,7 +691,7 @@ Manual control uses the effective counter instance name:
 #resume <counter-name> = <expression>
 ```
 
-The general [`#assert`](#compile-time-assertions) directive also accepts `COUNTER()` and `OFFSET()` operands in a flow-enabled ISA. The bare-counter form remains shorthand for `COUNTER(<counter-name>)` when the otherwise-undefined left name is an active scalar counter. Prefer the explicit `COUNTER()` form where a name could be confused with a preprocessor macro. A false comparison reports a flow error, using the optional plain or colored message when supplied; a true comparison leaves the counter unchanged. Flow-dependent assertions are ignored under `--no-static-analysis`, while general assertions remain active.
+The general [`#assert`](#compile-time-assertions) directive also accepts `COUNTER()` and `OFFSET()` operands in a flow-enabled ISA. The bare-counter form remains shorthand for `COUNTER(<counter-name>)` when the otherwise-undefined left name is an active scalar counter. Prefer the explicit `COUNTER()` form where a name could be confused with a preprocessor macro. A false comparison reports a flow error, using the optional plain or colored message when supplied; a true comparison leaves the counter unchanged. Flow-dependent assertions are suppressed under `--no-flow-checks`, while general assertions remain active.
 
 `#set` re-anchors only the named scalar counter to a programmer-supplied value. Re-anchoring permanently invalidates coordinates previously declared for that instance, and the asserted value is checked against the class's `min_value`/`max_value` bounds.
 
@@ -769,7 +769,7 @@ Coordinates belong to the particular `#track` instance in which they were declar
 
 An instruction that returns control to its caller by restoring an execution address saved on the stack normally uses `flow_terminal.stack: before_effect`. It checks that routine-owned movement has returned to the mode's exit value—zero above—then closes that execution path without applying the instruction's consumption of the stack-saved return address inside the routine-owned counter. `#endtrack` after the terminal remains useful as a lexical delimiter and does not repeat the exit check. A terminal-closed region may instead end at EOF.
 
-Static analysis is enabled by default and can be selected explicitly with `--static-analysis` / `-a`. With `--no-static-analysis` / `-A`, well-formed flow directives and unused `:=` declarations are ignored. Malformed flow directives remain syntax errors in either mode; syntactically valid parameters intended for a later analysis capability may be ignored while analysis is disabled. Any emitted operand or data value that requires `COUNTER()`, `OFFSET()`, or an ignored coordinate is rejected rather than assigned a fallback value. Ignored coordinate declarations do not reserve or shadow ordinary symbols. With analysis enabled, using flow syntax against an ISA that has no `flow_counters` section is an error.
+Flow checks are enabled by default and can be selected explicitly with `--flow-checks` / `-a`. With `--no-flow-checks` / `-A`, optional bounds, exit-balance, flow-assertion, and warning checks are suppressed, and the pretty listing omits its flow column. Emitted operands and fixed-size data values that use `COUNTER()` or `OFFSET()` still trigger the analysis needed to resolve those values. Structural errors that make a requested value unsafe or ambiguous remain errors, as do malformed directives and flow syntax used with an ISA that has no `flow_counters` section.
 
 When pretty-printing in `listing` format, analyzed source includes a `flow` column showing input-to-output changes such as `stack=0 → 1`. Opening and closing use the symmetric forms `stack=entry → 0` and `stack=0 → exit`; suspending, watched-address invalidation, and resuming a counter are shown as transitions too, with `?` representing an indeterminate value. Rows that do not change any flow counter leave the column blank. This makes instruction effects directly inspectable without changing emitted bytecode.
 
@@ -902,6 +902,25 @@ For example:
 #endif
 ```
 
+#### Flow-Counter Availability Symbol
+
+The always-defined numeric preprocessor symbol `__FLOW_COUNTERS_AVAILABLE__` reports whether the selected ISA configuration declares a `flow_counters` section. Its value is `1` for a flow-capable ISA and `0` otherwise:
+
+```asm
+#if __FLOW_COUNTERS_AVAILABLE__
+#track stack mode=called
+#endif
+
+routine:
+    ; routine body
+
+#if __FLOW_COUNTERS_AVAILABLE__
+#endtrack stack
+#endif
+```
+
+Use `#if`, not `#ifdef`: the symbol is defined in both capability states. It reports ISA capability rather than whether flow checks are enabled, so a flow-capable ISA still reports `1` under `--no-flow-checks`. This keeps the verification switch from changing conditional compilation or emitted bytecode. Static-analysis results such as `COUNTER()` and `OFFSET()` remain invalid in `#if` and `#elif`.
+
 #### Compilation Control
 Control over which lines of assembly get compiled can be done with the C-like `#if`, `#elif`, `#else`, `#ifdef`, `#ifndef`, and `#endif` preprocessor directives. Individual lines of assembly are braced by compilation controls preprocessor directives, which control whether those lines of assembly will be compiled or not. Each can be used as follows:
 
@@ -914,7 +933,7 @@ Control over which lines of assembly get compiled can be done with the C-like `#
 * `#else` - Option. Creates a subordinate condition block that evaluates true only if all previous subordinate condition blocks in the overall compilation control block are false. Must follow a `#if`, `#elif`, `#else`, `#ifdef`, or `#ifndef`.
 * `#endif` - Terminates a compilation control block. Must come at the a compilation control block.
 
-A `<symbol-expression>` is an [expression](#numeric-expressions) that uses preprocessor macros, [language version symbols](#language-version-symbols), numeric values, and mathematical operators, but not code labels (address labels, constants, etc). Symbol expressions used in compilation control processor directives must resolve to numeric or string values.
+A `<symbol-expression>` is an [expression](#numeric-expressions) that uses preprocessor macros, [built-in preprocessor symbols](#language-version-symbols), numeric values, and mathematical operators, but not code labels (address labels, constants, etc). Symbol expressions used in compilation control processor directives must resolve to numeric or string values.
 
 Compilation-control expressions cannot use `COUNTER()`, `OFFSET()`, counter-coordinate symbols, or any other static-analysis result. Static analysis runs after conditional compilation and therefore cannot decide which source is compiled.
 
