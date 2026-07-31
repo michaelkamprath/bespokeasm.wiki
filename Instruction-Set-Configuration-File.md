@@ -318,7 +318,7 @@ operand_sets:
 
 ## Flow Counters
 
-The optional top-level `flow_counters` dictionary enables flow-counter analysis and declares the counter classes available to assembly source. An ISA with no `flow_counters` section has the feature disabled; ordinary source behaves as before, while flow-counter syntax is rejected under either flow-check setting. Flow-specific names are reserved only when this section is present, so a non-flow ISA may continue using `track`, `endtrack`, `entry`, `set`, `suspend`, `resume`, `COUNTER`, `COORDINATE`, or `OFFSET` as ordinary symbols or configured mnemonics. `assert` is always reserved because `#assert` is also a general preprocessor directive that does not require flow counters. Merely adding a valid `flow_counters` section or instruction metadata does not change emitted code for source that does not use the feature.
+The optional top-level `flow_counters` dictionary enables flow-counter analysis and declares the counter classes available to assembly source. An ISA with no `flow_counters` section has the feature disabled; ordinary source behaves as before, while flow-counter syntax is rejected under either flow-check setting. Flow-specific names are reserved only when this section is present, so a non-flow ISA may continue using `track`, `endtrack`, `entry`, `set`, `suspend`, `resume`, `COUNTER`, or `COORDINATE` as ordinary symbols or configured mnemonics. `assert` is always reserved because `#assert` is also a general preprocessor directive that does not require flow counters. Merely adding a valid `flow_counters` section or instruction metadata does not change emitted code for source that does not use the feature.
 
 ```yaml
 flow_counters:
@@ -358,7 +358,7 @@ Each class accepts:
 | `min_value` | integer | _(Optional)_ Inclusive lower bound, checked at region entry and after each instruction. |
 | `max_value` | integer | _(Optional)_ Inclusive upper bound, checked at region entry and after each instruction. |
 | `coordinate_offsets` | string | _(Optional)_ Allowed nonzero signs for offsets in `COORDINATE(counter, offset)`: `positive` permits positive offsets, `negative` permits negative offsets, and `both` permits either sign. Defaults to `both`. Use `positive` for a descending stack whose live values are addressed as `sp+N`; use `negative` for the opposite physical orientation. |
-| `allow_zero_offset` | boolean | _(Optional)_ Whether a coordinate may be declared at offset zero and remain live when its later `OFFSET()` reaches zero. Defaults to `true`. Set this to `false` when the counter points just outside the live region and the first valid position is, for example, `sp+1`. |
+| `allow_zero_offset` | boolean | _(Optional)_ Whether a coordinate may be declared at offset zero and remain live when its later referenced offset reaches zero. Defaults to `true`. Set this to `false` when the counter points just outside the live region and the first valid position is, for example, `sp+1`. |
 | `invalidate_on_write` | list[integer] | _(Optional)_ Memory-mapped state addresses whose modification makes the counter indeterminate. Each address must fit the ISA address width and may appear only once. A selected instruction identifies its write-target operands with `flow_write_operands`; a compile-time match to one of these addresses invalidates every active instance of this class. |
 | `default_init` | integer | _(Optional)_ Initial value when `#track` provides neither `init=` nor `mode=`. Defaults to `0`. |
 | `exit_policy` | string | _(Optional)_ `balanced` (default) requires a plain `#endtrack` to restore the entry value; `none` closes without an implicit equality check. An explicit `exit=` is checked under either policy. |
@@ -433,7 +433,39 @@ instructions:
     # bytecode and one direct target operand omitted
 ```
 
-`flow_effects` maps declared class names to integer deltas or supported operand expressions. `ARG(n)` is a zero-based index into the selected variant's actual source-written operands. It reads a compile-time semantic value such as `4` or `FRAME_SIZE`, not emitted selector bits; a register operand is runtime-valued and is rejected. Arithmetic such as `-ARG(0)` is supported. An out-of-range `ARG()` index is a configuration error. Structural effects such as `COUNT()` are not currently supported.
+`flow_effects` maps declared class names to integer deltas, supported operand expressions, or edge maps. `ARG(n)` is a zero-based index into the selected variant's actual source-written operands. It reads a compile-time semantic value such as `4` or `FRAME_SIZE`, not emitted selector bits; a register operand is runtime-valued and is rejected. Arithmetic such as `-ARG(0)` is supported. An out-of-range `ARG()` index is a configuration error. Structural effects such as `COUNT()` are not currently supported.
+
+An edge map describes a physical effect that depends on which successor is
+taken. For a `conditional` transfer or conditional `call`, use the keys
+`taken` and `fall_through`; each value may be an integer or supported operand
+expression:
+
+```yaml
+instructions:
+  call_if_zero:
+    flow_effects:
+      stack: {taken: 2, fall_through: 0}
+    flow_transfer: call
+    flow_target_operand: 0
+    flow_call_effects:
+      stack: 0
+```
+
+Here, the instruction physically pushes a two-byte return address only on its
+taken edge. `flow_call_effects` is deliberately separate: it declares the
+caller-visible value after a conventional taken callee has returned, so both
+call outcomes have a net stack effect of zero. The current scalar analyzer uses
+that call summary rather than propagating into the callee. General propagation
+of edge maps on non-call conditional branches is reserved for the forthcoming
+edge-aware interval analysis; until then, use a scalar delta when such an
+instruction is reached inside a tracked region. A scalar delta applies the
+same effect to every successor.
+
+The same edge-map form may appear at a custom class `source`, such as
+`documentation.cycles`, to express different taken and fall-through cycle
+costs. Generated documentation renders the example above as
+`taken +2 / fall-through +0`; configuration uses the underscore spelling
+`fall_through`.
 
 For a class using the default source, an effect of zero must be written explicitly when the instruction is known not to change that counter and `unknown_instructions: error` is desired. A class with a custom `source` reads that dotted field instead:
 
@@ -496,11 +528,11 @@ Every selected instruction reached on a live tracked path must explicitly declar
 
 Direct targets and fall-through addresses must resolve to unambiguous executable locations and may not cross lexical tracking boundaries. A call into a tracked region must target that region's initial entry or a label declared with `#entry`, not an interior label.
 
-`flow_call_effects` maps counter classes to caller-visible net deltas after a conventional call returns. This is distinct from the call instruction's own `flow_effects`, which describes its physical effect when analyzing a callee entry convention. A declared summary may be zero or nonzero, but it is a target-independent ISA calling-convention contract: the analyzer takes it on faith for every target of that instruction variant and does not infer or verify it from callee bodies. If an active class has no call summary, or its effect varies by target, its post-call value remains unresolved and cannot be used by `COUNTER()`, `OFFSET()`, an exit check, or another exact assertion.
+`flow_call_effects` maps counter classes to caller-visible net deltas after a conventional call returns. This is distinct from the call instruction's own `flow_effects`, which describes its physical effect when analyzing a callee entry convention. A declared summary may be zero or nonzero, but it is a target-independent ISA calling-convention contract: the analyzer takes it on faith for every target of that instruction variant and does not infer or verify it from callee bodies. If an active class has no call summary, or its effect varies by target, its post-call value remains unresolved and cannot be used by `COUNTER()`, a coordinate reference, an exit check, or another exact assertion.
 
 `flow_terminal` maps a counter class to `before_effect` or `after_effect`. It reconciles every live instance of each mapped class. `before_effect` checks the incoming value against the exit contract and ends that instance's path without applying the instruction's delta inside the region. For an instruction that returns control to its caller by restoring an execution address saved on the stack, this lets the callee restore its own stack movement to zero before the instruction consumes the caller-owned return address. `after_effect` applies the delta, bounds checks, and coordinate invalidation first, then checks the resulting exit value. A return has no fall-through successor, so every live counter must have a way across it: a live instance of an *unmapped* class reaching the terminal is an error naming the counter — either map that class on the return as well (`after_effect` when the return's own cost belongs in the counter, such as a cycle counter counting the return instruction) or close it with `#endtrack` before the return. A terminal closes mapped execution paths but not lexical extent; following unreachable `#endtrack` directives are legal lexical-only delimiters, and EOF is also valid after all paths have terminated.
 
-Flow checks are enabled by default (`--flow-checks` / `-a`). `--no-flow-checks` / `-A` suppresses optional program verification and listing annotations, but flow-specific ISA configuration remains validated. If emitted bytecode depends on `COUNTER()` or `OFFSET()`, the assembler automatically performs the analysis required to resolve the value. No fallback value is guessed when a requested value is unsafe or ambiguous.
+Flow checks are enabled by default (`--flow-checks` / `-a`). `--no-flow-checks` / `-A` suppresses optional program verification and listing annotations, but flow-specific ISA configuration remains validated. If emitted bytecode depends on `COUNTER()` or a counter-coordinate reference, the assembler automatically performs the analysis required to resolve the value. No fallback value is guessed when a requested value is unsafe or ambiguous.
 
 ## Instructions
 The `instructions` section defines supported instruction mnemonics. Each instruction definition consists of three parts: the mnemonic, the instruction arguments, and the instruction byte code. This section is a key/value dictionary where the keys are the mnemonic strings and the values are dictionaries defining the instruction's arguments and byte code.
@@ -512,7 +544,7 @@ The `instructions` section defines supported instruction mnemonics. Each instruc
 | `operands` | dictionary | A dictionary that configures the set of operands that are allowed for this instruction mnemonic. The key and values that are used in this dictionary are described in the table below. If not present, then the instruction mnemonic is assumed to have no operands. |
 | `variants`| list | *(Optional)* This options allows the specification of one or more alternative configurations for the mnemonic. This is useful when a different instruction byte code prefix should be emitted for a certain operand signature. The value of this key is a list, and each list element is another instruction configuration with `bytecode` and `operands` as specified above. Variant configurations are processed if the operands do not match the main configurations, and then each variant configuration is processed in order present in the list, using the first match found to generate the byte code. Variant dictionaries may also include `mnemonic_decorator`, which makes the decorator part of the mnemonic itself (for example `m+` or `++inc`). |
 | `documentation` | dictionary | _(Optional)_ Provides documentation for the instruction. Contains:<br><ul><li>`category` - Instruction category label used to group documentation.</li><li>`title` - Short title or summary.</li><li>`description` - _Optional_ Detailed description (Markdown allowed).</li><li>`modifies` - _Optional_ Array of modification entries. Each entry is a dictionary with the following keys:<ul><li>exactly one of `register`, `memory`, or `flag`, followed by the value/location that is being modified. For `register`, use key entries from the `general.registers` section, and `flag` should use entries from the `general.flags` section.</li><li>`description` - a short description of the change being made.</li></ul></li><li>`examples` - _Optional_ Array of instruction usage examples. Each example is a dictionary with `title`, optional `description` (Markdown allowed), and `code` containing the assembly snippet.</li><li>`cycles` - _Optional_ The integer number of clock cycles this instruction takes.</ul> |
-| `flow_effects` | dictionary | _(Optional)_ Maps declared flow-counter class names to integer deltas or supported operand expressions such as `-ARG(0)`. Root metadata is inherited by variants unless a selected variant overrides it. A class with a custom `source` reads that field instead. Instruction macros cannot declare this metadata. |
+| `flow_effects` | dictionary | _(Optional)_ Maps declared flow-counter class names to integer deltas, supported operand expressions such as `-ARG(0)`, or edge maps such as `{taken: 2, fall_through: 0}`. Root metadata is inherited by variants unless a selected variant overrides it. A class with a custom `source` reads that field instead. Instruction macros cannot declare this metadata. |
 | `flow_terminal` | dictionary | _(Optional)_ Maps declared flow-counter class names to `before_effect` or `after_effect` terminal reconciliation. The former checks and closes before the physical instruction delta; the latter applies the delta before checking and closing. |
 | `flow_transfer` | string | _(Optional outside flow analysis)_ Assembly control-flow classification. Every selected instruction on a reachable tracked path must declare one of `none`, `conditional`, `unconditional`, `call`, `return`, `indirect`, or `multiway`. See the classification table in the [Flow Counters](#flow-counters) section for the meaning and successor semantics of each value. |
 | `flow_target_operand` | integer | Required for `conditional`, `unconditional`, and `call`; forbidden for transfers without a direct target. Zero-based index into the selected variant's source-written operand list identifying the compile-time direct target; the indexed operand's type must be `numeric`, `address`, or `relative_address`. |
