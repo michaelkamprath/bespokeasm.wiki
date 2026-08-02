@@ -181,8 +181,7 @@ Both address labels and constant labels can be defined to be applicable only in 
   * Local labels cannot be defined before the first non-local label or between a `.org` and a non-local label.
 
 
-**Scope Precedence:**
-When resolving symbols, BespokeASM follows this precedence order:
+**Scope Precedence:** When resolving symbols, BespokeASM follows this precedence order:
 1. Local scope (`.` prefix)
 2. Named scopes in reverse activation order (uses named scope's defined prefix)
 3. File scope (`_` prefix)
@@ -699,25 +698,9 @@ Flow constructs distinguish two operand kinds, uniformly in every context — di
 
 `#suspend` marks one counter indeterminate across a span, including branchy run-time-length loops. Instruction effects, bounds checks, and coordinate-liveness updates are paused for that instance while other active counters continue normally. `COUNTER()`, coordinate references, new coordinate declarations, and terminal reconciliation for that counter are errors until it is resumed or explicitly closed. `#resume` restores a programmer-supplied scalar value; a coordinate from the same instance may be named directly to restore its saved scalar anchor, as in `#resume stack = .before_variable_span`. Because analysis cannot prove that run-time slots survived the indeterminate span, resumption permanently invalidates coordinates previously declared for that instance.
 
-An ISA may also declare memory-mapped state addresses that invalidate a counter
-when written. For example, directly storing a new value in the address that
-holds a stack pointer bypasses the ordinary push/pop effects, so an active
-stack counter becomes indeterminate after that store. The listing shows the
-transition to `?`, existing coordinates are invalidated immediately, and the
-same restrictions as `#suspend` apply until an explicit `#resume` supplies the
-new scalar value. A run-time write target is treated conservatively as a
-possible match. This behavior also works through macros because the analyzer
-uses the concrete instructions in each macro expansion.
+An ISA may also declare memory-mapped state addresses that invalidate a counter when written. For example, directly storing a new value in the address that holds a stack pointer bypasses the ordinary push/pop effects, so an active stack counter becomes indeterminate after that store. The listing shows the transition to `?`, existing coordinates are invalidated immediately, and the same restrictions as `#suspend` apply until an explicit `#resume` supplies the new scalar value. A run-time write target is treated conservatively as a possible match. This behavior also works through macros because the analyzer uses the concrete instructions in each macro expansion.
 
-An instruction can also be configured to invalidate a counter directly when
-it replaces the physical anchor without a memory write. For example, an
-instruction that loads a new value into a stack-pointer register makes the
-stack counter indeterminate after that instruction. It produces the same
-transition to `?`, coordinate invalidation, and `#resume` requirement as the
-watched-address form. This behavior also propagates through instruction
-macros. In both invalidation forms, diagnostics issued while the counter is
-indeterminate identify the invalidating write or instruction and its source
-line, so the site that requires the `#resume` re-anchor is easy to find.
+An instruction can also be configured to invalidate a counter directly when it replaces the physical anchor without a memory write. For example, an instruction that loads a new value into a stack-pointer register makes the stack counter indeterminate after that instruction. It produces the same transition to `?`, coordinate invalidation, and `#resume` requirement as the watched-address form. This behavior also propagates through instruction macros. In both invalidation forms, diagnostics issued while the counter is indeterminate identify the invalidating write or instruction and its source line, so the site that requires the `#resume` re-anchor is easy to find.
 
 #### Counter-Coordinate Symbols
 
@@ -759,7 +742,7 @@ The right side must be exactly `COORDINATE(counter, offset)`. The offset is an o
 .arg := COORDINATE(stack, 3) ; location currently addressed as sp+3
 ```
 
-The counter class controls which address directions are physically meaningful through `coordinate_offsets`: `positive` permits positive offsets, `negative` permits negative offsets, and `both` permits either nonzero sign. The independent `allow_zero_offset` boolean controls zero and defaults to `true`. For example, a descending stack such as Minimal 64x4 can use `positive` with `allow_zero_offset: false`, because its live values are addressed as `sp+N` while `sp-5` and `sp+0` are outside the valid stack region.
+The counter class controls which address directions are physically meaningful through `coordinate_offsets`: `positive` permits positive offsets, `negative` permits negative offsets, and `both` permits either nonzero sign. The independent `allow_zero_offset` boolean controls zero and defaults to `true`. For example, a descending stack whose live values are addressed as `sp+N` can use `positive` with `allow_zero_offset: false`, because addresses such as `sp-5` and `sp+0` are outside its valid stack region.
 
 The offset expression may use ordinary compile-time constants, but not flow functions or another counter coordinate. Forms such as `.x := 4`, `.x := COUNTER(stack)`, `.x := 2 * COUNTER(stack)`, and `.x := COORDINATE(stack, COUNTER(other))` are errors. Counter coordinates are distinct from ordinary `=` / `EQU` constants; only a symbol declared with `:=` carries offset semantics when referenced.
 

@@ -156,29 +156,16 @@ bespokeasm docs -c <config-file> [-o <output-file>]
 Example:
 
 ```
-bespokeasm docs -c examples/slu4-minimal-cpu/slu4-minimal-cpu.yaml
+bespokeasm docs -c my-isa-config.yaml
 ```
 
 ### Flow Counters in Generated Documentation
 
-For an ISA that declares `flow_counters`, generated documentation includes a
-**Flow Counters** section between Operand Sets and Instructions. It summarizes
-each counter class's configured contract, entry modes, and the instructions
-that perform terminal reconciliation. The class properties also identify
-memory-mapped addresses whose writes invalidate a counter.
+For an ISA that declares `flow_counters`, generated documentation includes a **Flow Counters** section between Operand Sets and Instructions. It summarizes each counter class's configured contract, entry modes, and the instructions that perform terminal reconciliation. The class properties also identify memory-mapped addresses whose writes invalidate a counter.
 
-Instruction **Modifies** tables also include generated `Counter` rows. These
-rows report nonzero instruction effects, terminal reconciliation, and declared
-caller-visible call effects, plus direct or watched-write counter invalidation.
-They are derived from the effective instruction and variant metadata,
-including custom counter `source` fields, so they remain consistent with
-static analysis.
-Operand-dependent effects are shown as their configured expressions, such as
-`-ARG(0)`. Edge-dependent effects use named outcomes in declaration order, such
-as `taken +3 / fall-through +2`.
+Instruction **Modifies** tables also include generated `Counter` rows. These rows report nonzero instruction effects, terminal reconciliation, and declared caller-visible call effects, plus direct or watched-write counter invalidation. They are derived from the effective instruction and variant metadata, including custom counter `source` fields, so they remain consistent with static analysis. Operand-dependent effects are shown as their configured expressions, such as `-ARG(0)`. Edge-dependent effects use named outcomes in declaration order, such as `taken +3 / fall-through +2`.
 
-ISAs without a `flow_counters` section do not receive the section or generated
-Counter rows.
+ISAs without a `flow_counters` section do not receive the section or generated Counter rows.
 
 ---
 
@@ -216,9 +203,7 @@ Visual Studio Code must be restarted for the installed language extension to tak
 The Visual Studio extension includes a color theme titled "BespokeASM Color Theme" that is tuned for the BespokeASM syntax highlighting. Visual Studio does not have the ability to assign a specific color scheme to specific code languages, however, [this Visual Studio extension](https://marketplace.visualstudio.com/items?itemName=jsaulou.theme-by-language) does enable this sort of feature.
 
 #### Hover documentation
-The generated extension provides hover popups for instruction mnemonics/macros and for label/constant references. Hovering a mnemonic shows the ISA documentation. Hovering a source-defined label/constant shows where it was defined (including definitions pulled in via `#include`) and includes a "Go to definition" link. If a referenced predefined constant/data label/memory zone has documentation in the ISA config, the hover shows that predefined documentation.
-For labels, this includes both standard `label:` definitions and operand-label definitions written as `@name: expr` in supported operands.
-Instruction macros do not support operand labels, so this label-hover behavior does not apply to macro definition operands or macro invocation operands.
+The generated extension provides hover popups for instruction mnemonics/macros and for label/constant references. Hovering a mnemonic shows the ISA documentation. Hovering a source-defined label/constant shows where it was defined (including definitions pulled in via `#include`) and includes a "Go to definition" link. If a referenced predefined constant/data label/memory zone has documentation in the ISA config, the hover shows that predefined documentation. For labels, this includes both standard `label:` definitions and operand-label definitions written as `@name: expr` in supported operands. Instruction macros do not support operand labels, so this label-hover behavior does not apply to macro definition operands or macro invocation operands.
 
 #### Hover settings (VS Code)
 Hover settings are scoped by language ID and can be set in `settings.json` (or via the Settings UI by searching for "BespokeASM"). The keys are generated as `bespokeasm.<language-id>.*` where `<language-id>` is the language id from the generated extension.
@@ -255,9 +240,7 @@ The generated `.sublime-package` file includes a color scheme tuned for the Besp
 Where `your-language-name` is the language name you configured in the instruction set configuration file used to generate the relevant `.sublime-package` file.
 
 #### Hover documentation
-The generated package provides hover popups for instruction mnemonics/macros and for label/constant references. Hovering a mnemonic shows the ISA documentation. Hovering a source-defined label/constant shows where it was defined (including definitions pulled in via `#include`) and includes a "Go to definition" link. If a referenced predefined constant/data label/memory zone has documentation in the ISA config, the hover shows that predefined documentation.
-For labels, this includes both standard `label:` definitions and operand-label definitions written as `@name: expr` in supported operands.
-Instruction macros do not support operand labels, so this label-hover behavior does not apply to macro definition operands or macro invocation operands.
+The generated package provides hover popups for instruction mnemonics/macros and for label/constant references. Hovering a mnemonic shows the ISA documentation. Hovering a source-defined label/constant shows where it was defined (including definitions pulled in via `#include`) and includes a "Go to definition" link. If a referenced predefined constant/data label/memory zone has documentation in the ISA config, the hover shows that predefined documentation. For labels, this includes both standard `label:` definitions and operand-label definitions written as `@name: expr` in supported operands. Instruction macros do not support operand labels, so this label-hover behavior does not apply to macro definition operands or macro invocation operands.
 
 #### Hover settings (Sublime Text)
 Hover settings live in the package settings file (the package name matches your language name). You can edit it via **Preferences -> Package Settings -> <your-language-name> -> Settings**, or directly in `Packages/User/<your-language-name>.sublime-settings`.

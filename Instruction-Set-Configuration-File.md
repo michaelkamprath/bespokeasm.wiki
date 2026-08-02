@@ -166,7 +166,7 @@ The `general` section defines the general configuration of **BespokeASM** and va
 | `multi_word_endian` | string | _(Optional)_ Defines the endianness of multi-word values. Allowed values are `big` and `little`. If not present, this option defaults to `big`. |
 | `intra_word_endian` | string | _(Optional)_ Defines the endianness of intra-word segments when converting to bytes. Allowed values are `big` and `little`. If not present, this option defaults to the value of `big`. |
 | `default_numeric_base` | string | _(Optional)_ Controls how bare, unprefixed numeric tokens in assembly source are interpreted. Allowed values are `decimal` (default), `hex`, `hexadecimal`, `base16`, `octal`, `base8`, `binary`, and `base2`. Explicit numeric forms such as `$7C`, `0x7C`, `7CH`, `b01111100`, `%01111100`, and character ordinals are unaffected. When this is set to a non-decimal base, register names that would also be valid bare literals in that base are rejected when the ISA configuration loads. |
-| `registers` | list[string] or dict[sting:dict] | _(Optional)_ A list of [register labels](./Assembly-Language-Syntax#register-labels) strings that will be used in this instruction set. Anything that is declared as a register label cannot be used as a constant or address label, and anything not declared as a register label cannot be used an a register operand. If not present, no register labels are defined.<p>Alternatively, this is a dictionary where the keys are the register label strings and the value is a dictionary containing the following elements:<ul><li>`title` - _Optional_ A short display name for the register used in documentation outputs.</li><li>`description` - _Optional_ Descriptive text about the register. Markdown text is allowed.</li><li>`size` - _Optional_ The bit size of the register. If not present, the register size is assumed to be the `word_size`.</li></ul>|
+| `registers` | list[string] or dict[sting:dict] | _(Optional)_ A list of [register labels](./Assembly-Language-Syntax#register-labels) strings that will be used in this instruction set. Anything that is declared as a register label cannot be used as a constant or address label, and anything not declared as a register label cannot be used an a register operand. If not present, no register labels are defined.<p>Alternatively, this is a dictionary where the keys are the register label strings and the value is a dictionary containing the following elements:<ul><li>`title` - _Optional_ A short display name for the register used in documentation outputs.</li><li>`description` - _Optional_ Descriptive text about the register. Markdown text is allowed.</li><li>`size` - _Optional_ The bit size of the register. If not present, the register size is assumed to be the `word_size`.</li><li>`reserved` - _Optional_ Boolean, defaults to `true`. When `false`, the register appears in generated ISA documentation but its name is **not** reserved as an assembler keyword, so source code may still use the name for labels and constants. Useful for architectures whose instructions never take register operands but whose registers should still be documented: platform-conventional source can then keep using short register-like names (such as `a` or `b`) as ordinary symbols. A register referenced by a `register`-typed operand must remain reserved; declaring it `reserved: false` is a configuration error.</li></ul>|
 | `documentation` | dictionary | _(Optional)_ Documentation metadata for the instruction set. See [General Documentation](#general-documentation). |
 | `min_version` | string | **(Required)** The minimum version of **BespokeASM** that this instruction set configuration file will work with.  **BespokeASM** will also do a counter-minimum version check to make sure this instruction set configuration file has the schema it is expecting. |
 | `identifier` | dictionary | _(Optional)_ Configures name and version information for the assembly language defined by this configuration file. This field is used both by language extension generation and source code language requirements. Contains the following key/value items:<br><ul><li>`name` - The name of the assembly language. Should not contain spaces, but hyphens and underscores are OK.</li><li>`version` - The version of the assembly language. Should be expressed as a semantic version, e.g. "0.1.3".</li><li>`extension` - _(Optional)_ The file extension (not including the period) used to identify source files containing this assembly language. Defaults to `asm`. **BespokeASM** will compile any text, but this extension is used primarily by language extensions to identify specific assembly language versions.</li></ul> |
@@ -435,10 +435,7 @@ instructions:
 
 `flow_effects` maps declared class names to integer deltas, supported operand expressions, or edge maps. `ARG(n)` is a zero-based index into the selected variant's actual source-written operands. It reads a compile-time semantic value such as `4` or `FRAME_SIZE`, not emitted selector bits; a register operand is runtime-valued and is rejected. Arithmetic such as `-ARG(0)` is supported. An out-of-range `ARG()` index is a configuration error. Structural effects such as `COUNT()` are not currently supported.
 
-An edge map describes a physical effect that depends on which successor is
-taken. For a `conditional` transfer or conditional `call`, use the keys
-`taken` and `fall_through`; each value may be an integer or supported operand
-expression:
+An edge map describes a physical effect that depends on which successor is taken. For a `conditional` transfer or conditional `call`, use the keys `taken` and `fall_through`; each value may be an integer or supported operand expression:
 
 ```yaml
 instructions:
@@ -451,21 +448,9 @@ instructions:
       stack: 0
 ```
 
-Here, the instruction physically pushes a two-byte return address only on its
-taken edge. `flow_call_effects` is deliberately separate: it declares the
-caller-visible value after a conventional taken callee has returned, so both
-call outcomes have a net stack effect of zero. The current scalar analyzer uses
-that call summary rather than propagating into the callee. General propagation
-of edge maps on non-call conditional branches is reserved for the forthcoming
-edge-aware interval analysis; until then, use a scalar delta when such an
-instruction is reached inside a tracked region. A scalar delta applies the
-same effect to every successor.
+Here, the instruction physically pushes a two-byte return address only on its taken edge. `flow_call_effects` is deliberately separate: it declares the caller-visible value after a conventional taken callee has returned, so both call outcomes have a net stack effect of zero. The current scalar analyzer uses that call summary rather than propagating into the callee. General propagation of edge maps on non-call conditional branches is reserved for the forthcoming edge-aware interval analysis; until then, use a scalar delta when such an instruction is reached inside a tracked region. A scalar delta applies the same effect to every successor.
 
-The same edge-map form may appear at a custom class `source`, such as
-`documentation.cycles`, to express different taken and fall-through cycle
-costs. Generated documentation renders the example above as
-`taken +2 / fall-through +0`; configuration uses the underscore spelling
-`fall_through`.
+The same edge-map form may appear at a custom class `source`, such as `documentation.cycles`, to express different taken and fall-through cycle costs. Generated documentation renders the example above as `taken +2 / fall-through +0`; configuration uses the underscore spelling `fall_through`.
 
 For a class using the default source, an effect of zero must be written explicitly when the instruction is known not to change that counter and `unknown_instructions: error` is desired. A class with a custom `source` reads that dotted field instead:
 
@@ -484,33 +469,11 @@ instructions:
 
 Root instruction metadata is inherited by effective variants; a selected variant may override it. Instruction aliases use the selected canonical instruction's metadata. Instruction macros may not declare `flow_effects` or other instruction flow metadata themselves—the analyzer consumes the metadata of the concrete instructions produced by macro expansion.
 
-`flow_write_operands` identifies memory addresses written by an instruction. Its
-entries are zero-based indexes into the selected variant's source-written
-operands. When a target matches an active class's `invalidate_on_write`
-address, that counter becomes indeterminate after the instruction and any
-coordinates belonging to it are permanently invalidated. A run-time or
-otherwise unresolved target is treated conservatively as a possible match.
-The source must use `#resume <counter> = <value>` before it can read or assert
-the counter again. This models memory-mapped state such as a stack pointer:
-writing its backing address bypasses ordinary push/pop effects, so the analyzer
-must no longer claim to know the depth.
+`flow_write_operands` identifies memory addresses written by an instruction. Its entries are zero-based indexes into the selected variant's source-written operands. When a target matches an active class's `invalidate_on_write` address, that counter becomes indeterminate after the instruction and any coordinates belonging to it are permanently invalidated. A run-time or otherwise unresolved target is treated conservatively as a possible match. The source must use `#resume <counter> = <value>` before it can read or assert the counter again. This models memory-mapped state such as a stack pointer: writing its backing address bypasses ordinary push/pop effects, so the analyzer must no longer claim to know the depth.
 
-Macros do not need or accept their own `flow_write_operands`. A macro inherits
-the aggregate behavior of the concrete instructions in its expansion. For
-example, a stack-initialization macro that expands to a store at the configured
-stack-pointer address invalidates the stack counter at that store; the source
-can then re-anchor the initialized state with `#resume stack = 0`.
+Macros do not need or accept their own `flow_write_operands`. A macro inherits the aggregate behavior of the concrete instructions in its expansion. For example, a stack-initialization macro that expands to a store at the configured stack-pointer address invalidates the stack counter at that store; the source can then re-anchor the initialized state with `#resume stack = 0`.
 
-`flow_invalidates` handles an instruction that replaces a counter's physical
-anchor directly rather than through a memory write. It is a list of declared
-counter classes; every active instance of a listed class becomes indeterminate
-after the instruction, and its coordinates are permanently invalidated. For
-example, Intel 8085 `LXI SP, value` and `SPHL` replace the stack-pointer
-register wholesale and can declare `flow_invalidates: [stack]`. Source then
-uses `#resume stack = <known-depth>` when it knows the resulting logical
-depth. Like other instruction flow metadata, this key belongs to the real
-instruction or selected variant. A macro inherits it from its expanded
-instructions and cannot declare it itself.
+`flow_invalidates` handles an instruction that replaces a counter's physical anchor directly rather than through a memory write. It is a list of declared counter classes; every active instance of a listed class becomes indeterminate after the instruction, and its coordinates are permanently invalidated. For example, an instruction that loads the stack-pointer register wholesale from an immediate value or another register can declare `flow_invalidates: [stack]`. Source then uses `#resume stack = <known-depth>` when it knows the resulting logical depth. Like other instruction flow metadata, this key belongs to the real instruction or selected variant. A macro inherits it from its expanded instructions and cannot declare it itself.
 
 Every selected instruction reached on a live tracked path must explicitly declare `flow_transfer`; the analyzer never infers "ordinary instruction" from missing metadata. Multiple named scalar instances may be active concurrently, including multiple instances of one class; each reads and applies its own class effect independently. The classification tells the analyzer where execution can continue after the instruction:
 
