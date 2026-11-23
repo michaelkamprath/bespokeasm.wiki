@@ -497,6 +497,14 @@ Direct targets and fall-through addresses must resolve to unambiguous executable
 
 Flow checks are enabled by default (`--flow-checks` / `-a`). `--no-flow-checks` / `-A` suppresses optional program verification and listing annotations, but flow-specific ISA configuration remains validated. If emitted bytecode depends on `COUNTER()` or a counter-coordinate reference, the assembler automatically performs the analysis required to resolve the value. No fallback value is guessed when a requested value is unsafe or ambiguous.
 
+## Annotations
+The optional top-level `annotations` section declares annotation namespaces: the names source can use with `#annotate`, their typed arguments and presence rules, and optional `data_size` and `value_range` constraints on the annotated symbol. See [Annotations](Annotations#declaring-annotations-in-the-configuration).
+
+## Output Formats
+The optional top-level `output_formats` section declares pretty-print formats for this instruction set, each a template with sections written by generators (Intel HEX records, a listing, rows of bytes, a byte table, or one line per annotated symbol). Each becomes a `-t` value for this configuration. The optional `output_format_shared` section holds definitions that several formats share, including memory zones and constants that exist only while such a format is selected. See [Output Formats](Output-Formats#defining-formats-in-the-configuration).
+
+A configuration that uses `annotations` or `output_formats` should set `general.min_version` to `0.9.0` or later.
+
 ## Instructions
 The `instructions` section defines supported instruction mnemonics. Each instruction definition consists of three parts: the mnemonic, the instruction arguments, and the instruction byte code. This section is a key/value dictionary where the keys are the mnemonic strings and the values are dictionaries defining the instruction's arguments and byte code.
 

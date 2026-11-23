@@ -756,6 +756,17 @@ Flow checks are enabled by default and can be selected explicitly with `--flow-c
 
 When pretty-printing in `listing` format, analyzed source includes a `flow` column showing input-to-output changes such as `stack=0 → 1`. Opening and closing use the symmetric forms `stack=entry → 0` and `stack=0 → exit`; suspending, watched-address invalidation, and resuming a counter are shown as transitions too, with `?` representing an indeterminate value. Rows that do not change any flow counter leave the column blank. This makes instruction effects directly inspectable without changing emitted bytecode.
 
+#### Annotations
+The `#annotate` directive attaches validated metadata to the label or constant defined on the next line. The instruction set configuration declares which annotations exist; output formats and the listing read them. Every instruction set has the `listing` namespace, which shapes `-t listing` output:
+
+```asm
+#annotate listing heading="Lookup tables" collapse
+sine_table:
+    .byte 0, 3, 6, 9, 12, 16, 19, 22, 25, 28, 31, 34, 37, 40, 43, 46
+```
+
+`#annotate` must be directly above the definition, and emits no bytes. See [Annotations](Annotations) for the syntax, the rules, and how a configuration declares annotations.
+
 #### Include Other Files
 Additional assembly files other than the target file indicated in the command invocation can be included in the compilation. This is done with the `#include` preprocessor directive. The specific format is:
 ```asm
