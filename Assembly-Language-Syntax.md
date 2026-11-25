@@ -932,6 +932,20 @@ routine:
 
 Use `#if`, not `#ifdef`: the symbol is defined in both capability states. It reports ISA capability rather than whether flow checks are enabled, so a flow-capable ISA still reports `1` under `--no-flow-checks`. This keeps the verification switch from changing conditional compilation or emitted bytecode. Static-analysis results such as `COUNTER()` and counter coordinates remain invalid in `#if` and `#elif`.
 
+#### Output Format Symbol
+
+`__OUTPUT_FORMAT__` names the [output format](Output-Formats) selected with `-p -t` (`listing` with `-p` alone), or is `0` without `-p`. Use it with `#if` to choose source for one format:
+
+```asm
+#if __OUTPUT_FORMAT__ == xmin
+.memzone XMIN_USER_CODE
+#else
+.org $8000
+#endif
+```
+
+It compares as text with `==` or `!=`. Comparing it with a name that is neither a built-in format nor one the configuration defines is a warning.
+
 #### Compilation Control
 Control over which lines of assembly get compiled can be done with the C-like `#if`, `#elif`, `#else`, `#ifdef`, `#ifndef`, and `#endif` preprocessor directives. Individual lines of assembly are braced by compilation controls preprocessor directives, which control whether those lines of assembly will be compiled or not. Each can be used as follows:
 

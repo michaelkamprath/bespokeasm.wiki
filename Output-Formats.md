@@ -358,6 +358,8 @@ A format's or set's `predefined` section declares `memory_zones` and `constants`
 
 Using one when no such format is selected is an error that names the formats that define it. So source that uses a format-scoped name compiles only with one of those formats, and not with a built-in one. That is one reason to define a listing format that shares the set, like `xmin_listing` above.
 
+Source that should also build with other formats can choose its lines with the [`__OUTPUT_FORMAT__`](Assembly-Language-Syntax#output-format-symbol) preprocessor symbol, which names the selected format: for example, `#if __OUTPUT_FORMAT__ == xmin` around the `.memzone XMIN_USER_CODE` line, with an `.org` for other builds after `#else`.
+
 * A format-scoped name may not reuse a top-level predefined name, name the `GLOBAL` zone, or appear twice in one list.
 * Two formats may define the same constant with different values, so their builds can assemble different bytes. Keeping them consistent is up to the configuration.
 
