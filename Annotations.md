@@ -8,6 +8,8 @@ Other features read annotations:
 * The built-in `-t symbols` JSON format, which outputs all symbols, will include every symbol's annotations if they have any.
 * The built-in `listing` namespace, which shapes `-t listing` output (see [The `listing` namespace](#the-listing-namespace)).
 
+A namespace can also accept [verbatim blocks](#verbatim-blocks): text in the source that is not assembled, which an output format copies into its file.
+
 Annotations require BespokeASM 0.9.0 or later.
 
 ## Contents
@@ -15,11 +17,13 @@ Annotations require BespokeASM 0.9.0 or later.
 - [Annotations](#annotations)
   - [Contents](#contents)
   - [The `#annotate` directive](#the-annotate-directive)
+    - [Continuing a line](#continuing-a-line)
     - [Placement rules](#placement-rules)
   - [Data size and value range](#data-size-and-value-range)
     - [A label's data](#a-labels-data)
     - [A constant's value](#a-constants-value)
   - [The `listing` namespace](#the-listing-namespace)
+  - [Verbatim blocks](#verbatim-blocks)
   - [Declaring annotations in the configuration](#declaring-annotations-in-the-configuration)
     - [Namespace keys](#namespace-keys)
     - [Arguments](#arguments)
@@ -55,6 +59,24 @@ The form is:
 * `<namespace>` names an annotation the configuration declares, or the framework's `listing` namespace. A namespace the configuration does not declare is an error, never silently ignored.
 * Each argument is `key=value`. A boolean argument can also be written as a bare `key`, which means `key=true`; write `key=false` to set it to false. A boolean argument that is left out is unset. The assembler treats an unset boolean as false, but output formats may not: see `default` under [Arguments](#arguments).
 * A value is a word (`int`, `var`), a numeric literal in any syntax the assembler accepts (`16`, `0x10`, `$10`, `b10000`), or a double-quoted string (`heading="Lookup tables"`). Quote a value that contains spaces. Inside quotes, `\n` starts a new line, `\t` is a tab, and `\"` and `\\` are a quote and a backslash. Values are literals, not expressions. The one exception is an argument that the configuration declares with type `symbol`: its value names a label or constant, which is resolved after assembly.
+* Quoted strings written next to each other are one value: `"ab" "cd"` is `"abcd"`.
+
+### Continuing a line
+
+An `#annotate` line that ends in `\` continues on the next line. Together with joined strings, this splits a long value over several lines:
+
+```asm
+#annotate xmin kind=addr name=SumTo description= \
+    "SumTo\n" \
+    "  Sums the integers from 1 to pa.\n" \
+    "  Returns the result in pr."
+sumto:
+```
+
+* The `\` must be the line's last character, outside quotes. A line with a `;` comment does not continue, so only the last line of the directive can have a comment.
+* A blank line or the end of the file after the `\` is an error. Errors about the directive report its first line.
+* The directive is one line for conditional compilation, and the annotation applies to the definition after its last line. `-t listing` shows each line as written.
+* Besides `#annotate`, only data directives and embedded strings continue (see [Data Directives](Assembly-Language-Syntax#data-directives)). A `\` at the end of any other line keeps its meaning.
 
 ### Placement rules
 
@@ -64,7 +86,7 @@ The form is:
 4. `#annotate` obeys conditional compilation (`#if`, `#ifdef`) like any other line. An annotation inside a false branch does nothing.
 5. Annotations in `#include`d files work the same way. An annotation at the end of a file, with no definition after it, is an error.
 
-`annotate` is a reserved word in every instruction set, so it cannot be used as a label or constant name.
+`annotate`, `verbatim` and `endverbatim` are reserved words in every instruction set, so they cannot be used as label or constant names.
 
 ## Data size and value range
 
@@ -108,6 +130,8 @@ A constant owns no memory, so a `value_range` constraint checks its value instea
 LIMIT = 1000          ; error: 'LIMIT' value 1000 is outside 0 to 255, the range of type=char
 ```
 
+`xmin` also accepts `kind=addr` on a constant that holds an address, such as an I/O register, with the range 0 to 65535. It is exported in hex (`int kPort := 0xfec0`), which xmin reads as a 16-bit int.
+
 ## The `listing` namespace
 
 Every instruction set has the framework's `listing` namespace. It shapes the `-t listing` output and the `listing` output-format generator, and every other format ignores it. Bytes are assembled the same either way.
@@ -144,6 +168,37 @@ Details:
 * `collapse` on a label with no data, or on a constant, has no effect and is a warning (an error with `-W`).
 * A hidden symbol prints no heading or page break. Hidden lines do not widen the listing's columns.
 
+## Verbatim blocks
+
+A verbatim block carries text that is not assembled, for an output format to copy into its file. For example, an `xmin` script file can hold the xmin functions that call the assembled routines:
+
+```asm
+#annotate xmin kind=addr name=SumTo
+sumto:
+    ...
+    RTS
+
+#verbatim xmin
+def AddTo(char value):
+  pa = value
+  call SumTo
+  return pr
+#endverbatim
+```
+
+* `#verbatim <namespace>` starts a block and `#endverbatim` ends it, each on a line of its own, optionally with a comment. The namespace must be one the configuration lets accept blocks (see `verbatim` under [Namespace keys](#namespace-keys)).
+* A block can name a part the namespace declares, which an output format places separately. In the Minimal 64x4 configuration, `#verbatim xmin header` blocks go at the top of the xmin file, and blocks with no part go after the declarations:
+
+  ```asm
+  #verbatim xmin header
+  # SumLib for Extended Min
+  #endverbatim
+  ```
+* The lines between are text: they are not preprocessed (a `#` line is text), emit no bytes, and are kept exactly as written, including indentation and `;`.
+* A block can appear anywhere a line of code can, any number of times, in any file. A block inside a false `#if` branch is skipped.
+* A block is not part of a symbol: it cannot sit between an `#annotate` line and its definition, and `#annotate listing hide` does not hide it.
+* `-t listing` shows a block's lines, and `-t symbols` lists every block under `verbatim`, with its part.
+
 ## Declaring annotations in the configuration
 
 A top-level `annotations` section declares each namespace. This is the `xmin` annotation from the Minimal 64x4 configuration:
@@ -153,6 +208,13 @@ annotations:
   xmin:
     documentation:
       description: Exports a label or constant to an [Extended Min (xmin)](https://github.com/michaelkamprath/extended-min) script.
+    verbatim:
+      documentation:
+        description: xmin source, written after the exported symbols in the xmin file.
+      parts:
+        header:
+          documentation:
+            description: xmin comment lines written at the top of the xmin file.
     applies_to: [label, constant]
     scopes: [global]
     arguments:
@@ -161,7 +223,7 @@ annotations:
         values:
           addr:
             documentation:
-              description: the label's address, as an int constant, for `call AddW`
+              description: an address, as an int constant, for `call AddW`: a label's address or a constant's value
           var:
             documentation:
               description: a variable bound to the label's data (`int pa @ 0x0113`)
@@ -190,8 +252,10 @@ annotations:
       words: { type: { char: 1, int: 2, long: 4, str: 1 }, times: count, infer_times: array }
       terminated_when: { type: [str] }
     value_range:
-      when: { kind: [const] }
-      range: { type: { char: [0, 255], int: [-32768, 32767], long: [-2147483648, 2147483647], str: null } }
+      - when: { kind: [const] }
+        range: { type: { char: [0, 255], int: [-32768, 32767], long: [-2147483648, 2147483647], str: null } }
+      - when: { kind: [addr] }
+        range: [0, 65535]
 ```
 
 A namespace may not be named `listing`. A configuration that declares `annotations` should set `general.min_version` to `0.9.0` or later.
@@ -207,6 +271,7 @@ A namespace may not be named `listing`. A configuration that declares `annotatio
 | `arguments` | The arguments, by name. |
 | `data_size` | Optional constraint on a label's data run. |
 | `value_range` | Optional constraint on a constant's value. |
+| `verbatim` | Optional: the namespace accepts `#verbatim` blocks. A mapping with two optional keys: `documentation.description`, shown in the generated ISA documentation and hover text, and `parts`, the parts a block may name, each a mapping with an optional `documentation.description`. `verbatim: {}` opts in with neither. |
 
 ### Arguments
 
@@ -237,7 +302,9 @@ The count that the data sets is recorded with the annotation's arguments, so out
 
 ### `value_range`
 
-`value_range` sets the inclusive range a constant's value must lie in: either fixed (`range: [0, 255]`) or a table selected by one enum argument, as in the example. A `null` entry means that value is not allowed for a constant, so `kind=const type=str` above is an error.
+`value_range` sets the inclusive range a constant's value must lie in: either fixed (`range: [0, 255]`) or a table selected by one enum argument. A `null` entry means that value is not allowed for a constant, so `kind=const type=str` above is an error.
+
+`value_range` can also be a list of rules, each with its own `when`, as in the example. The first rule whose `when` holds applies; a constant that no rule applies to is not checked.
 
 ## Errors and warnings
 
@@ -257,6 +324,11 @@ The count that the data sets is recorded with the annotation's arguments, so out
 | A constant out of range | `'LIMIT' value 1000 is outside 0 to 255, the range of type=char` |
 | A value the table does not allow | `annotation 'xmin': type=str is not allowed when kind is const` |
 | A `symbol` argument that names nothing | `annotation 'linked': 'len' names unknown symbol 'buf_len'` |
+| A `\` with nothing after it | `#annotate ends with \ but line 14 is blank` |
+| A block's namespace does not accept blocks | `annotation 'xmn' does not accept #verbatim blocks; namespaces that do: xmin` |
+| A block's part is not one the namespace declares | `annotation 'xmin' has no #verbatim part 'headr'; its parts are: header` |
+| A block with no end | `#verbatim block started on line 12 has no #endverbatim` |
+| `#endverbatim` with no block | `#endverbatim without a #verbatim block` |
 | **Warning:** `collapse` with no data | `'#annotate listing collapse' on 'helper' has no effect: no data follows it` |
 
 Configuration problems, such as an unknown argument type or a `when` that names a missing argument, are reported when the configuration loads, by key path (for example `annotations.xmin.data_size.words.times must name an integer argument of this annotation`).

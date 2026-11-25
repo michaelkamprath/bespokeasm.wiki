@@ -469,6 +469,23 @@ The syntax of usage is simply the directive followed the a data values to be wri
 
 The `.byte`, `.cstr`, and `.asciiz` directives can be used to define character strings delineated by a `"` or `'`. Quotes and apostrophes within the quoted string should be escaped. The data values generated will be the ASCII values for each character in the string. Python-style character escapes (e.g., `\t`, `\n`, `\x21`) can be used. Only `.byte` supports using quoted strings in a mixed comma-separated list with numeric expressions; for multi-byte directives like `.2byte`, `.4byte`, `.8byte`, and `.16byte`, each list item must be a numeric expression. The `.cstr` and `.asciiz` directives can be used only with strings and will appends a configurable byte value to the end of the string. This terminating byte value defaults to zero (`0`), but [can be configured to be a different value](https://github.com/michaelkamprath/bespokeasm/wiki/Instruction-Set-Configuration-File#general).
 
+Adjacent quoted strings, separated only by spaces, are one string: `.cstr "ab" "cd"` is the same as `.cstr "abcd"`, with one terminator. Escapes apply within each string.
+
+A data directive that ends in `\` continues on the next line, so a long string or list can be split over several lines:
+
+```asm
+greeting:
+    .cstr "Hello, " \
+          "world!"          ; one string, "Hello, world!"
+table:
+    .byte 1, 2, 3, \
+          4, 5, 6
+```
+
+* The `\` must be the line's last character, outside quotes. A line with a `;` comment does not continue, so only the last line can have a comment.
+* A blank line or the end of the file after the `\` is an error, reported at the directive's first line.
+* The lines are one directive for conditional compilation. `-t listing` shows each line as written, with the bytes on the first.
+
 For multi-byte types (`.2byte`, `.4byte`, etc), the multi-word endianness representation of each individual value uses the configured default multi-word endianness specified in the instruction set configuration file.
 
 This example includes a label to be used to make the data's address usable elsewhere in the assembly code:
@@ -554,7 +571,7 @@ Note that the last word is a terminating null byte.
 _Note: The default behavior can be changed by enabling the [`string_byte_packing`](./Instruction-Set-Configuration-File#string-byte-packing-for-data-directives) option in the configuration file. When enabled, quoted strings in `.byte` and `.cstr` will be packed tightly into words, and the padding behavior is controlled by the [`string_byte_packing_fill`](./Instruction-Set-Configuration-File#string-byte-packing-for-data-directives) option. See the [Instruction Set Configuration File documentation](./Instruction-Set-Configuration-File#string-byte-packing-for-data-directives) for details and examples._
 
 #### Embedded Strings
-If the features [is enabled for the instruction set](https://github.com/michaelkamprath/bespokeasm/wiki/Instruction-Set-Configuration-File#general), a quoted string using double quotes `"` may be placed anywhere in the assembly code and byte code will be generated based on the UTF8 values of the string's characters follow with the string termination character configured for the ISA.  This effectively allows the creation of a `.cstr` without the `.cstr` directive. Note that single quotes `'` cannot be used for creating embedded strings.
+If the features [is enabled for the instruction set](https://github.com/michaelkamprath/bespokeasm/wiki/Instruction-Set-Configuration-File#general), a quoted string using double quotes `"` may be placed anywhere in the assembly code and byte code will be generated based on the UTF8 values of the string's characters follow with the string termination character configured for the ISA.  This effectively allows the creation of a `.cstr` without the `.cstr` directive. Note that single quotes `'` cannot be used for creating embedded strings. As in data directives, adjacent embedded strings are one string, and a line that ends in `\` continues on the next.
 
 ### Preprocessor
 #### Compile-Time Assertions
