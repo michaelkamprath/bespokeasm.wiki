@@ -361,7 +361,7 @@ BespokeASM supports several addressing mode notations for instruction operands, 
 
 | Mode | Notation | Description | Decorator Placement | Hardware Expectations |
 |:-:|:-:|:--|:-:|:--|
-| Immediate |`numeric_expression` | A constant value to be used as an operand. The constant value is indicated by a numeric expression. | - | Values embedded I program byte code should be generally readable. |
+| Immediate |`numeric_expression` or `#numeric_expression` | A constant value to be used as an operand. The constant value is indicated by a numeric expression. If the instruction set gives the operand a [`prefix`](./Instruction-Set-Configuration-File#operand-configuration-dictionary), the value is written after a `#`, as in `lda #$10`; there `lda $10` is a different addressing mode. A space after the `#` is allowed. | - | Values embedded I program byte code should be generally readable. |
 | Indirect | `[numeric_expression]`| A value that resides at a memory address indicated by a constant value. The constant value memory address is indicated by a numeric expression. | - | Ability to set a memory address register or similar. |
 |Deferred | `[[numeric_expression]]` | The numeric constant value indicated by a numeric expression represents an address at which is the value of another address  where the value of interest resides. Basically, this is a doubly dereferenced memory address. Note the use of double square brackets in the notation. | - | Ability to follow a doubly dereferenced memory address. |
 | Register | `register_label` | The value in a specified register. The register is indicated by a [register label](#register-labels). | Adjacent to register label.</br>_e.g.:_ `a++` | Hardware registers that are generally accessible. |
@@ -480,7 +480,7 @@ There are a few byte code generation directives supported:
 
 | Directive | Description |
 |:--|:--|
-| `.fill N, Y` | Fills the next `N` words with the byte value `Y` |
+| `.fill N, Y` | Fills the next `N` words with the byte value `Y`. `Y` may be omitted, which fills with `0`. |
 | `.zero N` | Shorthand for `.fill N, 0` |
 | `.zerountil X` | Fills the next words up to and including address `X` with the value of `0`. Will emit nothing if address `X` is less than the address location of this directive. |
 
@@ -546,6 +546,17 @@ int16_value:
 int32_value:
 	.4byte $deadbeef
 ```
+
+### Directive Aliases
+If the instruction set defines [`directive_aliases`](./Instruction-Set-Configuration-File#general), data and fill directives can also be written with other names. For example, an instruction set might make `.word` the same as `.2byte` and `.res` the same as `.fill`:
+
+```asm
+vectors:    .word reset, irq    ; the same as .2byte reset, irq
+buffer:     .res 16             ; the same as .fill 16
+```
+
+An alias works exactly as the directive it stands for. Listings and error messages show the alias as written, and the instruction set's generated documentation lists its aliases. Like directives, aliases ignore case.
+
 ### Data and Word Size
 Since **BespokeASM** is designed to be used with a variety of different CPUs, it can [support differing word sizes](./Instruction-Set-Configuration-File#data-words-and-endianness). The data directives describe data in specific 8-bit byte sizes. If the CPU's word size is larger than the individual data value, then each individual data value will be placed into the least signficant bits of a distinct word by default. For example, the following `.byte` declaration:
 
