@@ -400,6 +400,17 @@ feq $27AA
 
 Whether the example above is valid depends on the instruction set definition. Some instruction sets treat this as a valid page-local target because the operand byte is fetched from page `$27xx`, while others compare against the instruction's starting page `$26xx` and reject it.
 
+#### Forms Chosen by an Address's Value
+Some instruction sets have two forms of an instruction written the same way, such as a shorter form for addresses in a zero page and a longer form for any address. When the instruction set marks the shorter form with [`select_by_value`](./Instruction-Set-Configuration-File#operand-configuration-dictionary), BespokeASM uses it whenever the operand's value is in that form's memory zone, and the longer form otherwise:
+
+```asm
+lda $10         ; the short form: $10 is in the zone
+lda $1234       ; the long form
+lda counter     ; the short form if counter is in the zone, even if it is defined later in the source
+```
+
+BespokeASM first sizes each such instruction with its longer form, then switches an instruction to the shorter form once its value is known to be in the zone, and repeats until no instruction changes size. An instruction never switches back, so a value that moves out of the zone as code shrinks, as `$1FF - label` can, is an error. An instruction whose only form is the shorter one always uses it, and its value is checked.
+
 #### Decorators
 Addressing mode notation that supports decorators are indicted in the table above. A decorator can be used to modify an operand or even the instruction's action on the operand. The precise meaning depends on how the instruction set is configured. A prefix decorator typically indicates that the modification should occur before the instruction is executed, while a postfix decorator indicate the modification occurs after the instruction occurs. **BespokeASM** will recognize an operand with a decorator as a whole different operand than if the decorator wasn't present.
 
