@@ -34,7 +34,7 @@ Additional notes:
 
 
 ## Numeric Literals
-Numeric literals, whether immediate values or memory addresses, can be written in decimal, hexadecimal, binary, or as single character ordinal values:
+Numeric literals, whether immediate values or memory addresses, can be written in decimal, hexadecimal, octal, binary, or as single character ordinal values:
 
 | Type | Syntax |
 |:--|--:|
@@ -42,8 +42,11 @@ Numeric literals, whether immediate values or memory addresses, can be written i
 | Hex | `$7C` |
 | Hex | `0x7C` |
 | Hex | `7CH` |
+| Octal | `0o174` |
+| Octal | `174Q` or `174O` |
 | Binary | `b01111100` |
 | Binary | `%01111100` |
+| Binary | `01111100B` |
 | Character Ordinal | `'\|'` |
 
 By default, unprefixed numeric literals are interpreted as decimal. An instruction set can override this with [`general.default_numeric_base`](./Instruction-Set-Configuration-File#general), which changes only bare, unprefixed numeric tokens in that ISA's source language:
@@ -52,7 +55,7 @@ By default, unprefixed numeric literals are interpreted as decimal. An instructi
 * `octal` / `base8` allows literals like `17`
 * `binary` / `base2` allows literals like `1010`
 
-Prefixed and otherwise explicit forms keep their meaning regardless of this setting, including `$7C`, `0x7C`, `7CH`, `b01111100`, `%01111100`, and character ordinals like `'A'`.
+Prefixed and otherwise explicit forms keep their meaning regardless of this setting, including `$7C`, `0x7C`, `7CH`, `0o174`, `174Q`, `b01111100`, `%01111100`, and character ordinals like `'A'`. The exception is the `B` suffix: `B` is a hex digit, so in hex mode `1010B` is the hex number `$1010B`.
 
 When a bare token could be read either as a symbol or as a literal in the configured base, a defined label or constant wins. For example, in hex mode `face` resolves to the symbol `face` if it exists; only otherwise is it interpreted as `0xFACE`.
 
@@ -65,8 +68,9 @@ Numeric expressions that can be resolved at compile time are supported. A numeri
 | Operator | Description | Comment |
 |:-:|:--|:--|
 | `+` | Addition | |
-| `-` | Subtraction | If there is no value to the left of the operator, then the value to the right of the operator is negated. |
-| `*` | Multiply | |
+| `-` | Subtraction | If there is no value to the left of the operator, it negates the single term to its right: `-1+2` is `1`. |
+| `~` | Bit-wise complement | Applies to the single term to its right. The result is negative (`~$0F` is `-16`), so mask it for an unsigned value: `~$0F & $FF` is `$F0`. |
+| `*` | Multiply | Where a value is expected, `*` may instead be the [current address](#current-address). |
 | `/` | Divide | |
 | `%` | Modulo | Should be surrounded by whitespace to avoid confusion with binary numbers. |
 | `&` | Bit-wise AND | |
@@ -76,12 +80,42 @@ Numeric expressions that can be resolved at compile time are supported. A numeri
 | `<<` | Left shift | Shifts the bits of the value left of the operator left the number of times given by the value right of the operator. |
 | `BYTEx(..)` | Byte value | Returns the value of the `x`-th byte of the expression contained in parenthesis. The `x` can only be a single digit, so `BYTE0(..)` through `BYTE9(..)` are allowed. Uses 0-based indexing where 0 is least significant byte regardless of endian setting. |
 | `LSB(..)` | LSB | Equivalent to `BYTE0(..)` |
+| `<` and `>` | Low and high word | The low word of a value and the word above it; with 8-bit words, the same as `BYTE0(..)` and `BYTE1(..)`. See [Low and High Operators](#low-and-high-operators). |
 | `COUNTER(name)` | Flow-counter value | When the ISA enables flow counters and `name` is actively tracked, returns its current scalar value before the effect of the instruction containing the expression. It is allowed in fixed-width instruction operands, fixed-size data values, and flow directives such as `#assert`, `#set`, and `#resume`. |
 | `COORDINATE(name, offset)` | Flow-counter coordinate | Identifies the physical position addressed as `name + offset` at the declaration point. It is valid only as the complete right-hand side of a `:=` counter-coordinate declaration. |
 | `coordinate` (bare reference) | Current coordinate offset | A bare reference to a symbol previously declared with `:= COORDINATE(...)` returns its current offset from the active scalar counter. A name not declared with `:=` stays an ordinary label or constant. |
 | `(..)` | Grouping | Parentheses must be paired. |
 
 Note that numeric expressions are not the same thing as an offset for a register indirect [addressing mode](#addressing-modes), though the offset value can be expressed as a numeric expression.
+
+### Low and High Operators
+If the instruction set enables [`low_high_operators`](./Instruction-Set-Configuration-File#general), `<` gives the low word of a value and `>` gives the word above it. With 8-bit words they are the low and high byte, the same as `BYTE0(..)` and `BYTE1(..)`: `<$1234` is `$34` and `>$1234` is `$12`. With 16-bit words, `<$12345678` is `$5678` and `>$12345678` is `$1234`.
+
+How much of an expression `<` and `>` apply to depends on how the instruction set configures `low_high_operators`. Some instruction sets apply them to the single term that follows, like `~`, and allow them before any term. Others apply them to everything after the operator, up to the end of the expression or its enclosing parenthesis, and allow them only at the start of an expression or a parenthesis, optionally after `~` or `-`.
+
+Example:
+
+```asm
+.byte <table+1
+```
+
+Some instruction sets read this as `(<table)+1`, and others as `<(table+1)`. The two give different values only when adding to the low byte carries, as when `table` is `$12FF`. Writing the parentheses, as in `<(table+1)` or `(<table)+1`, gives the same value under both readings.
+
+### Current Address
+If the instruction set enables [`current_address`](./Instruction-Set-Configuration-File#general), `*` is the current address where a value is expected, and multiplication elsewhere, so `* * 2` is twice the current address.
+
+* In a data value, `*` is the address of the value being written, so `.2byte *, *` writes two different addresses.
+* In an instruction operand, `*` is either the address of the instruction's first word or the address of the operand's own words, depending on how the instruction set configures `current_address`.
+* `*` is an error in constants, directives such as `.org`, and preprocessor conditions. Use a label there.
+
+Example:
+
+```asm
+loop:   jmp *           ; jump to the current address
+table:  .2byte *, *+2   ; two addresses
+```
+
+Whether `jmp *` jumps to `loop` depends on the instruction set definition. Some instruction sets use the instruction's first word, so the jump target is `loop`, while others use the address of the operand, so the target is `loop+1` on an instruction set with a one-word opcode.
 
 ### Single Character Ordinals
 The ASCII value of a single character may be used as an integer anywhere a numeric expression is allowed. Indicate a character ordinal by bounding the character with single quotes `'`. This does not work for multiple characters, nor with double quotes `"`.
@@ -934,11 +968,11 @@ Use `#if`, not `#ifdef`: the symbol is defined in both capability states. It rep
 
 #### Output Format Symbol
 
-`__OUTPUT_FORMAT__` names the [output format](Output-Formats) selected with `-p -t` (`listing` with `-p` alone), or is `0` without `-p`. Use it with `#if` to choose source for one format:
+`__OUTPUT_FORMAT__` names the [output format](Output-Formats) selected with `-p -t` (`listing` with `-p` alone), or is `0` without `-p`. Use it with `#if` to choose source for one format, such as a memory zone that only that format defines:
 
 ```asm
-#if __OUTPUT_FORMAT__ == xmin
-.memzone XMIN_USER_CODE
+#if __OUTPUT_FORMAT__ == loader
+.memzone LOADER_CODE
 #else
 .org $8000
 #endif
