@@ -163,7 +163,7 @@ Supported operand types for operand labels are:
 
 Operand label placement must match the operand syntax:
 ```asm
-; numeric / address / relative_address (non-curly form)
+; numeric / address / relative_address (bare form)
 MNEMONIC @label: expr
 
 ; indirect_numeric
@@ -172,7 +172,7 @@ MNEMONIC [@label: expr]
 ; deferred_numeric
 MNEMONIC [[@label: expr]]
 
-; relative_address (curly form when configured)
+; relative_address (enclosed form when configured, as with braces)
 MNEMONIC {@label: expr}
 ```
 
@@ -189,7 +189,7 @@ Rules and constraints:
 * Exactly one operand label is allowed per operand.
 * Multiple operand labels are allowed in one instruction only when each label is on a different operand.
 * Operand label annotation and operand expression must be on the same physical source line.
-* Operand labels are invalid on operand types other than `numeric`, `indirect_numeric`, `deferred_numeric`, `address`, and `relative_address`.
+* Operand labels are invalid on operand types other than `numeric`, `indirect_numeric`, `deferred_numeric`, `indirect_indexed_numeric`, `address`, and `relative_address`.
 * Operand labels are not supported in instruction macros, either in macro definitions or in macro invocations.
 * Operand labels are invalid on operands that emit no argument bytes.
 * Operand labels are invalid when the annotated argument bytes are not word-aligned or are not word-full.
@@ -362,13 +362,27 @@ BespokeASM supports several addressing mode notations for instruction operands, 
 | Mode | Notation | Description | Decorator Placement | Hardware Expectations |
 |:-:|:-:|:--|:-:|:--|
 | Immediate |`numeric_expression` or `#numeric_expression` | A constant value to be used as an operand. The constant value is indicated by a numeric expression. If the instruction set gives the operand a [`prefix`](./Instruction-Set-Configuration-File#operand-configuration-dictionary), the value is written after a `#`, as in `lda #$10`; there `lda $10` is a different addressing mode. A space after the `#` is allowed. | - | Values embedded I program byte code should be generally readable. |
-| Indirect | `[numeric_expression]`| A value that resides at a memory address indicated by a constant value. The constant value memory address is indicated by a numeric expression. | - | Ability to set a memory address register or similar. |
-|Deferred | `[[numeric_expression]]` | The numeric constant value indicated by a numeric expression represents an address at which is the value of another address  where the value of interest resides. Basically, this is a doubly dereferenced memory address. Note the use of double square brackets in the notation. | - | Ability to follow a doubly dereferenced memory address. |
+| Indirect | `[numeric_expression]`, `(numeric_expression)` or `{numeric_expression}` | A value that resides at a memory address indicated by a constant value. The constant value memory address is indicated by a numeric expression. If the instruction set gives the operand an [`enclosure`](./Instruction-Set-Configuration-File#operand-configuration-dictionary) of parentheses or braces, it is written `(numeric_expression)` or `{numeric_expression}`. See [Parentheses Around an Operand](#parentheses-around-an-operand). | - | Ability to set a memory address register or similar. |
+| Indirect Indexed Numeric | `[numeric_expression, index_operand]` or `[numeric_expression + index_operand]`, or the same in `( )` or `{ }` | Like **Indirect**, with an index after the numeric expression inside the enclosure, as in `($40,x)` or `[$1234 + [a+6]]`. The instruction set chooses the separator and which operands can be the index, such as a [register label](#register-labels) or an indirect register with an offset, and defines how the index combines with the value. | - | Ability to combine a register value with a constant before or after the memory access. |
+|Deferred | `[[numeric_expression]]`, `((numeric_expression))` or `{{numeric_expression}}` | The numeric constant value indicated by a numeric expression represents an address at which is the value of another address  where the value of interest resides. Basically, this is a doubly dereferenced memory address. Note the use of double square brackets in the notation, or double parentheses or braces if the instruction set gives the operand an [`enclosure`](./Instruction-Set-Configuration-File#operand-configuration-dictionary) of parentheses or braces. | - | Ability to follow a doubly dereferenced memory address. |
 | Register | `register_label` | The value in a specified register. The register is indicated by a [register label](#register-labels). | Adjacent to register label.</br>_e.g.:_ `a++` | Hardware registers that are generally accessible. |
 | Indexed Register | `register_label + offset_operand ` | Indicates a value that is the combination of the register value and the offset operand value. The combination is nominally a sum (`+` operator). | - | Ability to combine a register value with any configured offset operand source. |
-| Indirect Register | `[register_label + offset]`| The specified register contains a memory address where the value is. An offset can be provided which should be added to the value in the register get the memory address where the desired value is. The register is indicated by a [register label](#register-labels), and the offset is provided as a numeric expression and follows the register label with a `+` or `-` sign in between it and and the register label. | Adjacent to square brackets.</br>_e.g.:_ `[sc+5]++` | Hardware registers that can set the memory address used to access memory devices. In order to support offsets, there should be the ability to produce a memory address by adding a value to the register value without necessarily changing the register value. |
-| Indirect Indexed Register | `[register_label + offset_operand]` | Similar to **Indirect Register**, except that the offset can be set by any other addressing mode operand. When the configure offset operand is a numeric type, this behaves the same as **Indirect Register** except that the offset can only be `+` to the register, and there are no bounds checking on the value. The true value of this addressing mode is when the offset operand is configured to be **Register**, **Indirect Register** or **Indirect** value. | Adjacent to square brackets.</br>_e.g.:_ `[sc+i]++` | Similar hardware needs as **Indirect Register**, with the general ability to set the offset value from any configured offset operand source. |
-| Relative Address | `numeric_expression` or `{numeric_expression}` | Generates a relative address offset which is the difference between the expression value of this operand and the address value of current instruction, where this the current instruction's address value can be either be the program counter value before the instruction begins, or the program counter value after all machine code for the instruction has been loaded. Useful for relative jumps or data moves. Notation can be configured. |- | Should be able to do offsets against the program counter value. |
+| Indirect Register | `[register_label + offset]`, `(register_label + offset)` or `{register_label + offset}` | The specified register contains a memory address where the value is. An offset can be provided which should be added to the value in the register get the memory address where the desired value is. The register is indicated by a [register label](#register-labels), and the offset is provided as a numeric expression and follows the register label with a `+` or `-` sign in between it and and the register label. The parentheses and braces forms are used where the instruction set gives the operand an [`enclosure`](./Instruction-Set-Configuration-File#operand-configuration-dictionary) of parentheses or braces. | Adjacent to square brackets.</br>_e.g.:_ `[sc+5]++` | Hardware registers that can set the memory address used to access memory devices. In order to support offsets, there should be the ability to produce a memory address by adding a value to the register value without necessarily changing the register value. |
+| Indirect Indexed Register | `[register_label + offset_operand]`, `(register_label + offset_operand)` or `{register_label + offset_operand}` | Similar to **Indirect Register**, except that the offset can be set by any other addressing mode operand. When the configure offset operand is a numeric type, this behaves the same as **Indirect Register** except that the offset can only be `+` to the register, and there are no bounds checking on the value. The true value of this addressing mode is when the offset operand is configured to be **Register**, **Indirect Register** or **Indirect** value. | Adjacent to square brackets.</br>_e.g.:_ `[sc+i]++` | Similar hardware needs as **Indirect Register**, with the general ability to set the offset value from any configured offset operand source. |
+| Relative Address | `numeric_expression`, `{numeric_expression}`, `(numeric_expression)` or `[numeric_expression]` | Generates a relative address offset: the difference between the expression value of this operand and an address in the current instruction. The instruction set chooses that address with [`offset_base`](./Instruction-Set-Configuration-File#operand-configuration-dictionary): the instruction's first word, its last word, or the word after it. In an instruction macro, it is the address of the instruction that has the operand, not of the macro. Useful for relative jumps or data moves. The notation is bare unless the instruction set gives the operand an [`enclosure`](./Instruction-Set-Configuration-File#operand-configuration-dictionary). |- | Should be able to do offsets against the program counter value. |
+
+#### Parentheses Around an Operand
+Brackets and braces around an operand always mean the form the instruction set gives them. Parentheses also group expressions. If the instruction set writes some of an instruction's operands in parentheses, an operand of that instruction that is wrapped wholly in parentheses is such an operand, and one wrapped in two pairs is the deferred operand where the instruction has one. Parentheses that are only part of an operand are grouping:
+
+```asm
+jmp (vector)        ; indirect
+lda ($10,x)         ; indirect indexed, with the register inside
+lda ($10),y         ; indirect, then register y
+lda ($10+1)*2       ; a numeric expression
+lda #($10)          ; an immediate value
+```
+
+Where an instruction has no operand written in parentheses, parentheses around an operand are grouping. Some instruction sets therefore treat `ldx ($10)` as `ldx $10`, while others report an error for `lda ($10)` because `lda` has indirect forms but not that one.
 
 #### Sliced Address Operands
 Some operands use the same `numeric_expression` source syntax as an immediate value, but may encode only the low bits of the resolved address. This uses the normal address operand syntax; there is no separate source-level notation for this behavior.
