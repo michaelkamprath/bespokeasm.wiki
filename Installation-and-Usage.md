@@ -130,6 +130,7 @@ bespokeasm install-completion --shell <bash|zsh|fish> --prog-name bespokeasm
 | `generate-extension sublime` | Generate a Sublime Text language syntax highlighting extension | - |
 | `generate-extension vim` | Generate Vim syntax highlighting (syntax + ftdetect) | - |
 | `docs` | Generate Markdown documentation of instruction set | - |
+| `migrate` | Rewrite source written for another assembler into the instruction set's language | - |
 
 ---
 
@@ -196,6 +197,30 @@ For an ISA that declares `flow_counters`, generated documentation includes a **F
 Instruction **Modifies** tables also include generated `Counter` rows. These rows report nonzero instruction effects, terminal reconciliation, and declared caller-visible call effects, plus direct or watched-write counter invalidation. They are derived from the effective instruction and variant metadata, including custom counter `source` fields, so they remain consistent with static analysis. Operand-dependent effects are shown as their configured expressions, such as `-ARG(0)`. Edge-dependent effects use named outcomes in declaration order, such as `taken +3 / fall-through +2`.
 
 ISAs without a `flow_counters` section do not receive the section or generated Counter rows.
+
+## Migrating Source
+
+An instruction set configuration can declare other assemblers whose source it can convert, each a *dialect* in its [`migrations`](./Instruction-Set-Configuration-File#migrations) section. `migrate` rewrites one source file from a dialect into the instruction set's language:
+
+```
+bespokeasm migrate -c <config-file> --from <dialect> <source-file> [-o <output-file>]
+```
+
+**Options:**
+* `--config-file`/`-c` (required): Path to the YAML or JSON ISA configuration file.
+* `--from`/`-f`: The dialect the source is written in. Leave it out to list the configuration's dialects. Generated ISA documentation lists them too, in a **Source Migration** section.
+* `--output-file`/`-o`: Path to write the migrated source. Defaults to `stdout`. `migrate` never overwrites its source file.
+* `--verbose`/`-v`: Verbose output.
+
+Each output line is the source line with the same number, converted. A line that can't be converted is kept as a comment starting with `; MIGRATE:` and the reason, so nothing is dropped silently: search the output for `MIGRATE:` to find what needs porting by hand. A line that does nothing in this language, such as one selecting a CPU, becomes a plain comment.
+
+A summary goes to `stderr`: how many lines each rule changed, every reported line by file and line number, and notes such as the files the source includes. Included files are not followed, so migrate each one on its own. The exit status is `0` when no line was reported and `1` otherwise.
+
+Example:
+
+```
+bespokeasm migrate -c my-isa-config.yaml --from oldasm monitor.s -o monitor.asm
+```
 
 ---
 

@@ -324,7 +324,7 @@ operand_sets:
 
 ## Flow Counters
 
-The optional top-level `flow_counters` dictionary enables flow-counter analysis and declares the counter classes available to assembly source. An ISA with no `flow_counters` section has the feature disabled; ordinary source behaves as before, while flow-counter syntax is rejected under either flow-check setting. Flow-specific names are reserved only when this section is present, so a non-flow ISA may continue using `track`, `endtrack`, `entry`, `set`, `suspend`, `resume`, `COUNTER`, or `COORDINATE` as ordinary symbols or configured mnemonics. `assert` is always reserved because `#assert` is also a general preprocessor directive that does not require flow counters. Merely adding a valid `flow_counters` section or instruction metadata does not change emitted code for source that does not use the feature.
+The optional top-level `flow_counters` dictionary enables flow-counter analysis and declares the counter classes available to assembly source. An ISA with no `flow_counters` section has the feature disabled; ordinary source behaves as before, while flow-counter syntax is rejected under either flow-check setting. Flow-specific names are reserved only when this section is present, so a non-flow ISA may continue using `track`, `endtrack`, `entry`, `set`, `suspend`, or `resume` as ordinary symbols or configured mnemonics. The flow functions `COUNTER` and `COORDINATE` are never reserved, because they are functions only when written as a call. `assert` is always reserved because `#assert` is also a general preprocessor directive that does not require flow counters. Merely adding a valid `flow_counters` section or instruction metadata does not change emitted code for source that does not use the feature.
 
 ```yaml
 flow_counters:
@@ -510,6 +510,42 @@ The optional top-level `annotations` section declares annotation namespaces: the
 The optional top-level `output_formats` section declares pretty-print formats for this instruction set, each a template with sections written by generators (Intel HEX records, a listing, rows of bytes, a byte table, or one line per annotated symbol). Each becomes a `-t` value for this configuration. The optional `output_format_shared` section holds definitions that several formats share, including memory zones and constants that exist only while such a format is selected. See [Output Formats](Output-Formats#defining-formats-in-the-configuration).
 
 A configuration that uses `annotations` or `output_formats` should set `general.min_version` to `0.9.0` or later.
+
+## Migrations
+The optional top-level `migrations` section declares the assemblers whose source [`bespokeasm migrate`](./Installation-and-Usage#migrating-source) can convert to this instruction set's language. Each key names a *dialect*, the value given to `--from`, and holds a `description` and a list of `rules`. The rules run in the order listed; a rule with no parameters may be written as its bare name.
+
+```yaml
+migrations:
+  oldasm:
+    description: The assembler the monitor was first written for
+    rules:
+      - colonless_labels
+      - rename_directives: {include: '#include', org: '.org', dw: '.2byte'}
+      - drop_directives: [cpu, list]
+      - local_labels: {prefix: '@'}
+      - anonymous_labels
+      - unsupported:
+          - {macro: [endm, endmacro]}
+          - section
+```
+
+The rule kinds are built into BespokeASM; a configuration chooses among them and sets their parameters. A rule converts code only: it never changes the text of a string or comment, except `string_escapes`, which is about strings. What a rule can't convert is kept as a `; MIGRATE:` comment and reported.
+
+| Rule | Parameters | Converts |
+|:--|:--|:--|
+| `rename_directives` | mapping of source name to BespokeASM directive | A directive to another name, keeping its arguments: `.include "x"` → `#include "x"`, `dw 1` → `.2byte 1`. A source name matches with or without a leading `.` or `#`, in any case. A bare word matches only where it can't be an instruction or the name being assigned in `name = value`. The target must be a BespokeASM directive, written with its `.` or `#`, or one of the configuration's [directive aliases](#general). |
+| `drop_directives` | list of directive names | A directive that means nothing to BespokeASM, such as one selecting a CPU or a listing option. The line becomes a comment. |
+| `unsupported` | list of directive names, or of `{start: end}` blocks | A directive BespokeASM can't express, reported. A block, such as `{macro: endmacro}`, reports every line from its first directive to its last, so a macro's body isn't assembled where it is defined; `{repeat: [endr, endrep]}` accepts either ending. A later line that uses a block's name, such as a macro's, is reported too. |
+| `local_labels` | `prefix` or `suffix` | A local label to BespokeASM's `.name`: `@loop` with `prefix: '@'`, or `loop$` and `1$` with `suffix: '$'`. A label that would become a directive's name, such as `.byte`, is reported. |
+| `anonymous_labels` | none | Anonymous labels: a lone `:` where a label goes defines one, `:+` refers to the next, `:++` to the one after it, and `:-` and `:--` count back. Each becomes a generated local label, `.anon_1` and so on. A reference that crosses another label is reported, since a local label can't reach past one. |
+| `colonless_labels` | none | A label in the first column written without a colon: `loop  dex` → `loop: dex`. A name followed by `=`, `equ` or `set` is an assignment and is left as it is. |
+| `origin_assignment` | `symbol` (default `*`) | An origin set by assigning to the current address: `*= $8000` → `.org $8000`. |
+| `operand_prefixes` | `drop` and `unsupported` lists | Address-size prefixes on operands. A prefix in `drop`, such as one forcing a short address that value selection picks anyway, is removed; one in `unsupported` is reported. |
+| `assignment_operators` | list of operators | Another assignment operator to `=`: with `[':=']`, `COUNT := 3` → `COUNT = 3`. |
+| `current_address_symbol` | `symbol` | Another current-address symbol to [`*`](./Assembly-Language-Syntax#current-address): with `symbol: '$'`, a standalone `$` → `*`, while `$7C` stays a hex literal. |
+| `string_escapes` | `doubled_quotes: true` | A quote written twice inside a string to an escaped one: `'IT''S'` → `'IT\'S'`. |
+
+Includes are not followed: `migrate` notes each file the source includes, to be migrated on its own. A configuration that uses `migrations` should set `general.min_version` to `0.9.1` or later.
 
 ## Instructions
 The `instructions` section defines supported instruction mnemonics. Each instruction definition consists of three parts: the mnemonic, the instruction arguments, and the instruction byte code. This section is a key/value dictionary where the keys are the mnemonic strings and the values are dictionaries defining the instruction's arguments and byte code.

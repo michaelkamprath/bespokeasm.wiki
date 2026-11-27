@@ -127,7 +127,7 @@ A label is a symbol resolved at compile time to a specific numeric value. Bespok
 * A file-scoped name begins with exactly one underscore and has at least one following letter, digit, or underscore, such as `_helper` or `_2`.
 * A local name begins with a period and has at least one following letter, digit, or underscore, such as `.loop` or `.1`.
 
-A bare `_` or `.`, a name beginning with two underscores, a global name beginning with a number, punctuation other than the scope prefix, and non-ASCII letters are invalid. Symbol names are case-sensitive, and a symbol cannot use an assembler keyword. Address labels, constants, and operand labels cannot share a name with a register label.
+A bare `_` or `.`, a name beginning with two underscores, a global name beginning with a number, punctuation other than the scope prefix, and non-ASCII letters are invalid. Symbol names are case-sensitive, and a symbol cannot use an assembler keyword. Expression functions such as `LSB`, `BYTE0` and `COUNTER` are functions only when written as a call, `NAME(..)`, so a symbol may have the same name: with a constant `LSB`, `LSB(table)` is still the function and `lda LSB` is the constant. Address labels, constants, and operand labels cannot share a name with a register label.
 
 ### Label Types
 #### Address Label
@@ -672,7 +672,7 @@ The optional color names are the same as for [`#print`](#compile-time-printing):
 
 #### Flow Counters
 
-An ISA may define scalar flow counters for assembly-time checks and compile-time values such as stack-depth balance, stack-slot offsets, or fixed instruction costs. Flow counters are optional: the ISA configuration must contain a [`flow_counters`](./Instruction-Set-Configuration-File#flow-counters) section before this syntax can be used. The flow-specific names `track`, `endtrack`, `entry`, `set`, `suspend`, `resume`, `COUNTER`, and `COORDINATE` are reserved only for flow-enabled ISAs; an ISA without that section may continue using them as ordinary symbols or configured mnemonics. `assert` is always reserved because [`#assert`](#compile-time-assertions) is a general preprocessor directive. `__FLOW_COUNTERS_AVAILABLE__` is also always reserved because it is the built-in capability probe used to determine whether the gated syntax is available.
+An ISA may define scalar flow counters for assembly-time checks and compile-time values such as stack-depth balance, stack-slot offsets, or fixed instruction costs. Flow counters are optional: the ISA configuration must contain a [`flow_counters`](./Instruction-Set-Configuration-File#flow-counters) section before this syntax can be used. The flow-specific names `track`, `endtrack`, `entry`, `set`, `suspend`, and `resume` are reserved only for flow-enabled ISAs; an ISA without that section may continue using them as ordinary symbols or configured mnemonics. `COUNTER` and `COORDINATE` are never reserved: like the other [expression functions](#numeric-expressions), they are functions only when written as a call. `assert` is always reserved because [`#assert`](#compile-time-assertions) is a general preprocessor directive. `__FLOW_COUNTERS_AVAILABLE__` is also always reserved because it is the built-in capability probe used to determine whether the gated syntax is available.
 
 The `#track` directive begins a lexical tracking region and `#endtrack` closes it:
 
