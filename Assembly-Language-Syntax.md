@@ -127,7 +127,7 @@ A label is a symbol resolved at compile time to a specific numeric value. Bespok
 * A file-scoped name begins with exactly one underscore and has at least one following letter, digit, or underscore, such as `_helper` or `_2`.
 * A local name begins with a period and has at least one following letter, digit, or underscore, such as `.loop` or `.1`.
 
-A bare `_` or `.`, a name beginning with two underscores, a global name beginning with a number, punctuation other than the scope prefix, and non-ASCII letters are invalid. Symbol names are case-sensitive, and a symbol cannot use an assembler keyword. Expression functions such as `LSB`, `BYTE0` and `COUNTER` are functions only when written as a call, `NAME(..)`, so a symbol may have the same name: with a constant `LSB`, `LSB(table)` is still the function and `lda LSB` is the constant. Address labels, constants, and operand labels cannot share a name with a register label.
+A bare `_` or `.`, a name beginning with two underscores, a global name beginning with a number, punctuation other than the scope prefix, and non-ASCII letters are invalid. Symbol names are case-sensitive. Directive names are not reserved, because a directive is always written with its `.` or `#`: `entry:`, `error:` and `org:` are labels. Expression functions such as `LSB`, `BYTE0` and `COUNTER` are functions only when written as a call, `NAME(..)`, so a symbol may have the same name: with a constant `LSB`, `LSB(table)` is still the function and `lda LSB` is the constant. Address labels, constants, and operand labels cannot share a name with a register label.
 
 ### Label Types
 #### Address Label
@@ -334,7 +334,7 @@ A named memory zone is a contiguous address range in the ISA's address space, id
 
 * A named memory zone must be completely contained by the allowed memory space of the configured ISA.
 * Multiple named memory zones may overlap with each other
-* When byte code is assembled, multiple byte codes assigned to the same absolute memory address is a fatal error.
+* When byte code is assembled, multiple byte codes assigned to the same absolute memory address is a fatal error. Muted code (`#mute`) puts no byte code in the image, so it may share addresses with other code.
 * Named memory zones are a compile time construct, and are intended to only be a means to manage memory ranges and byte code memory locations in assembly code.
 * Memory zones have a start and end absolute memory address. Byte code assigned to that memory zone with an absolute address outside of the memory zone's range will be an error.
 * A memory zone's name cannot be also used for any label.
@@ -399,6 +399,12 @@ feq $27AA
 ```
 
 Whether the example above is valid depends on the instruction set definition. Some instruction sets treat this as a valid page-local target because the operand byte is fetched from page `$27xx`, while others compare against the instruction's starting page `$26xx` and reject it.
+
+In an instruction set with the [low and high operators](#low-and-high-operators), an operand written as a low part, `<expr`, is that value as given, and its page is not checked. Self-modifying code uses this for a target that is written at run time:
+
+```asm
+jump:   feq <0          ; the target's low byte is stored at jump+1 before this runs
+```
 
 #### Forms Chosen by an Address's Value
 Some instruction sets have two forms of an instruction written the same way, such as a shorter form for addresses in a zero page and a longer form for any address. When the instruction set marks the shorter form with [`select_by_value`](./Instruction-Set-Configuration-File#operand-configuration-dictionary), BespokeASM uses it whenever the operand's value is in that form's memory zone, and the longer form otherwise:
@@ -498,7 +504,28 @@ The address used for the next emitted byte code can be set to the next arbitrari
 .align <page size>
 ```
 
-Where `<page size>` is an optional expression indicating the size of the page the next byte code address should align to. If the `<page size>` expression is not provided, then the page size define in the instruction set configuration will be used.
+Where `<page size>` is an optional expression indicating the size of the page the next byte code address should align to. If the `<page size>` expression is not provided, then the page size define in the instruction set configuration will be used. An address already on a page boundary is kept.
+
+#### Phase
+Code that is copied to another address before it runs, such as a program stored in a ROM image and loaded into RAM, is assembled for the address it runs at while its bytes stay where they are in the image. The `.phase` directive does this:
+
+```asm
+.phase <address>
+```
+
+From this directive, labels and `*` see addresses starting at `<address>`, while the byte code continues at the current place in the image. `.dephase` ends the phase, and addresses continue from the current place in the image. `.org` also ends it. Like `.org`, either directive may be followed by a label on the same line: `.phase $C000 program:`.
+
+```asm
+.org $0400
+image:      .2byte program, program_end-program     ; where the loader copies the program, and its size
+.phase $C000
+program:    jmp program                             ; assembled for $C000, stored at $0404
+program_end:
+.dephase
+after:      .2byte *                                ; $0407
+```
+
+A `.phase` inside a phase starts a new one from the current place in the image, so several programs can be stored one after another, each assembled for the same address. A phase belongs to its memory zone, the way the zone's current address does: switching to another zone and back continues the phase. The binary image, Intel HEX and other byte outputs place the bytes in the image; listings show the address the code is assembled for.
 
 ### Bytecode
 There are a few byte code generation directives supported:
@@ -672,7 +699,7 @@ The optional color names are the same as for [`#print`](#compile-time-printing):
 
 #### Flow Counters
 
-An ISA may define scalar flow counters for assembly-time checks and compile-time values such as stack-depth balance, stack-slot offsets, or fixed instruction costs. Flow counters are optional: the ISA configuration must contain a [`flow_counters`](./Instruction-Set-Configuration-File#flow-counters) section before this syntax can be used. The flow-specific names `track`, `endtrack`, `entry`, `set`, `suspend`, and `resume` are reserved only for flow-enabled ISAs; an ISA without that section may continue using them as ordinary symbols or configured mnemonics. `COUNTER` and `COORDINATE` are never reserved: like the other [expression functions](#numeric-expressions), they are functions only when written as a call. `assert` is always reserved because [`#assert`](#compile-time-assertions) is a general preprocessor directive. `__FLOW_COUNTERS_AVAILABLE__` is also always reserved because it is the built-in capability probe used to determine whether the gated syntax is available.
+An ISA may define scalar flow counters for assembly-time checks and compile-time values such as stack-depth balance, stack-slot offsets, or fixed instruction costs. Flow counters are optional: the ISA configuration must contain a [`flow_counters`](./Instruction-Set-Configuration-File#flow-counters) section before this syntax can be used. The flow directives `#track`, `#endtrack`, `#entry`, `#set`, `#suspend`, and `#resume` are written with their `#`, so, like every directive name, their names are not reserved: `track`, `entry` and the rest may be symbols or configured mnemonics in any ISA. `COUNTER` and `COORDINATE` are not reserved either: like the other [expression functions](#numeric-expressions), they are functions only when written as a call. `__FLOW_COUNTERS_AVAILABLE__` is the built-in capability probe used to determine whether the gated syntax is available.
 
 The `#track` directive begins a lexical tracking region and `#endtrack` closes it:
 
@@ -1076,6 +1103,26 @@ In this example, only the `mov a,2` line will get compiled.
 The `#mute` and `#unmute` preprocessor directives can be used to control whether the byte code derived from code is included in certain outputs, notably the binary image and pretty printing with theIntel Hex or MinHex formats. This is useful when you have code that defines symbols to be used else where but the byte code resulting from the definition of those symbols should not be part of the final byte code results.
 
 To suppress the emission of byte code from the subsequent code lines in a file, use the `#mute` preprocessor directive. To restore the emission of byte code from subsequent code lines, use the `#unmute` or `#emit` preprocessor directives. The mute and unmute actions stack within the scope of a code file. That is, if for example two `#mute` preprocessor directives have ben included in code, two subsequent `#unmute` or `#emit` preprocessor director are needed to restore byte code emission. The `#mute` directive has no impact on byte code resulting from code loaded subsequently from an `#include` directive. [Conditional compilation](#compilation-control) will control whether a `#mute` or `#unmute` preprocessor directive is applied.
+
+#### Output Format Options
+Some [output formats](Output-Formats) have options that source can set for its lines:
+
+```asm
+#output-format <format> <option>=<value> ...
+#output-format <format> <option> ...
+```
+
+An option written with `=value` takes that value from the next line to the end of the file; one written without returns to the format's default. A line may set several options. An included file starts from the defaults. Which options a format offers, their values and the instruction set's defaults are listed in the instruction set's generated documentation; any other option, or a value it does not allow, is an error.
+
+For example, the `listing` format's `overflow` and `width` options say how the listing shows a line wider than the width: `wrap` continues it on the rows below, `truncate` cuts it short, and `none` widens the column to fit:
+
+```asm
+#output-format listing overflow=wrap width=72
+charset:    .byte $00, $00, $00, $00, $00, ...      ; a long table, wrapped at 72 characters
+#output-format listing overflow
+```
+
+Options change only how output is written: the assembled bytes are the same.
 
 #### Compile-time Printing
 During compilation you can emit informational messages using the `#print` preprocessor directive. This is useful for surfacing configuration state, feature flags, or progress while assembling.

@@ -20,10 +20,12 @@ The text goes to stdout unless `--pretty-print-output` names a file. Without `-t
 - [Output Formats](#output-formats)
   - [Contents](#contents)
   - [Built-in formats](#built-in-formats)
+    - [Replacing `listing`](#replacing-listing)
     - [`-t symbols`](#-t-symbols)
   - [Defining formats in the configuration](#defining-formats-in-the-configuration)
     - [Templates](#templates)
   - [Generators](#generators)
+    - [`listing` options](#listing-options)
     - [`rows`](#rows)
     - [`byte_lines`](#byte_lines)
     - [`exports`](#exports)
@@ -37,12 +39,31 @@ The text goes to stdout unless `--pretty-print-output` names a file. Without `-t
 
 | Format | Output |
 | --- | --- |
-| `listing` | The source listing: line numbers, addresses, assembled bytes, source and comments. [`#annotate listing`](Annotations#the-listing-namespace) shapes it. |
+| `listing` | The source listing: line numbers, addresses, assembled bytes, source and comments. [`#annotate listing`](Annotations#the-listing-namespace) shapes it, and [its options](#listing-options) set how it shows long lines. A configuration may replace it. |
 | `hex` | A text hex dump of the assembled bytes. |
 | `intel_hex` | Intel HEX encoding of the assembled bytes. |
 | `symbols` | Every label and constant as JSON, with its annotations. |
 
-`hex` and `intel_hex` are defined formats, written in the same schema a configuration uses ([`builtin_formats.yaml`](https://github.com/michaelkamprath/bespokeasm/blob/main/src/bespokeasm/assembler/output_format/resources/builtin_formats.yaml)). Both need 8-bit words.
+`listing`, `hex` and `intel_hex` are defined formats, written in the same schema a configuration uses ([`builtin_formats.yaml`](https://github.com/michaelkamprath/bespokeasm/blob/main/src/bespokeasm/assembler/output_format/resources/builtin_formats.yaml)). `hex` and `intel_hex` need 8-bit words.
+
+### Replacing `listing`
+
+A configuration may define a format named `listing`, written in lower case. It replaces the built-in `-t listing` for that instruction set, which is how an instruction set gives the listing its own defaults:
+
+```yaml
+output_formats:
+  listing:
+    documentation:
+      description: Source listing, with long lines wrapped at 96 characters.
+    template: "{listing}"
+    sections:
+      listing:
+        generator: listing
+        overflow: wrap
+        width: 96
+```
+
+No other built-in format can be replaced.
 
 `minhex` was a built-in format before **BespokeASM** 0.9.0. It is now defined by [the Minimal CPU example configuration](https://github.com/michaelkamprath/bespokeasm/tree/main/examples/slu4-minimal-cpu).
 
@@ -141,7 +162,7 @@ asm
 | `shared` | A shared set to start from (see [Shared definitions](#shared-definitions-and-format-scoped-names)). |
 | `predefined` | Memory zones and constants that exist only while the format is selected. |
 
-A format may not have the name of a built-in format. A configuration that declares formats should set `general.min_version` to `0.9.0` or later.
+A format may not have the name of a built-in format, except [`listing`](#replacing-listing). A configuration that declares formats should set `general.min_version` to `0.9.0` or later.
 
 ### Templates
 
@@ -162,13 +183,19 @@ Template mistakes, such as an unknown field or a format spec that cannot apply t
 | `intel_hex` | Intel HEX records, as `-t intel_hex`. Needs 8-bit words. | none |
 | `hex` | A text hex dump, as `-t hex`. Needs 8-bit words. | none |
 | `byte_list` | Comma-separated `0x..` bytes, for a format that embeds a blob. Needs 8-bit words. | none |
-| `listing` | The same text as `-t listing`, with `#annotate listing` applied. | none |
+| `listing` | The source listing, as `-t listing`, with `#annotate listing` applied. | [`overflow`, `width`](#listing-options) |
 | `rows` | Rows of bytes, with an address line at each `.org`. Needs 8-bit words. | `bytes_per_row`, `row_prefix`, `byte`, `org_line` |
 | `byte_lines` | A table with one row per assembled byte. Needs 8-bit words. | `columns`, then `separator`, `header_rule`, `rule_separator` |
 | `exports` | One line or table row per symbol that carries an annotation. | see below |
 | `verbatim` | The text of [verbatim blocks](Annotations#verbatim-blocks). | `namespace`, `part`, `separator` |
 
 Using a generator that needs 8-bit words on another word size, leaving out a required option, or giving an option the generator does not take is a configuration error.
+
+### `listing` options
+
+`overflow` says how the listing shows a line whose source text is wider than `width` characters. With `none`, the default, the instruction column is as wide as the widest line. With `wrap`, the text continues on the rows below, broken after a comma or a space outside quotes, next to the line's further bytes. With `truncate`, it is cut short and ends in `...`. `width` is a whole number, at least 16, and defaults to 80. A line in the column's width is shown as written either way.
+
+Both options are also **source options**: source can set them for its lines with [`#output-format`](Assembly-Language-Syntax#output-format-options), as in `#output-format listing overflow=wrap width=96`. The values in a format's definition are its defaults, used where source sets none. Generated ISA documentation lists each format's source options with this instruction set's defaults.
 
 ### `rows`
 

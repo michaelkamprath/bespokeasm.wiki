@@ -212,9 +212,9 @@ bespokeasm migrate -c <config-file> --from <dialect> <source-file> [-o <output-f
 * `--output-file`/`-o`: Path to write the migrated source. Defaults to `stdout`. `migrate` never overwrites its source file.
 * `--verbose`/`-v`: Verbose output.
 
-Each output line is the source line with the same number, converted. A line that can't be converted is kept as a comment starting with `; MIGRATE:` and the reason, so nothing is dropped silently: search the output for `MIGRATE:` to find what needs porting by hand. A line that does nothing in this language, such as one selecting a CPU, becomes a plain comment.
+Each output line is the source line with the same number, converted, unless the dialect puts a statement that shared a line on a line of its own, as it must for an assembler that allows several statements on a line. Reports always give the source line. A line that can't be converted is kept as a comment starting with `; MIGRATE:` and the reason, so nothing is dropped silently: search the output for `MIGRATE:` to find what needs porting by hand. A line that does nothing in this language, such as one selecting a CPU, becomes a plain comment.
 
-A summary goes to `stderr`: how many lines each rule changed, every reported line by file and line number, and notes such as the files the source includes. Included files are not followed, so migrate each one on its own. The exit status is `0` when no line was reported and `1` otherwise.
+A summary goes to `stderr`: how many source lines each rule changed, every reported line by file and line number, and notes such as the files the source includes or a conversion worth checking. Included files are not followed, so migrate each one on its own. The exit status is `0` when no line was reported and `1` otherwise.
 
 Example:
 
