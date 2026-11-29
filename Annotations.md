@@ -34,19 +34,19 @@ Annotations require BespokeASM 0.9.0 or later.
 ## The `#annotate` directive
 
 ```asm
-#annotate xmin kind=addr name=AddW
+#annotate export kind=addr name=AddW
 add_w:
     ...
     RTS
 
-#annotate xmin kind=var type=int
+#annotate export kind=var type=int
 pa: .2byte 0
 
 #annotate listing heading="Parameter block"
-#annotate xmin kind=var type=char count=16
+#annotate export kind=var type=char count=16
 buf: .zero 16
 
-#annotate xmin kind=const type=int
+#annotate export kind=const type=int
 LIMIT = 100
 ```
 
@@ -66,7 +66,7 @@ The form is:
 An `#annotate` line that ends in `\` continues on the next line. Together with joined strings, this splits a long value over several lines:
 
 ```asm
-#annotate xmin kind=addr name=SumTo description= \
+#annotate export kind=addr name=SumTo description= \
     "SumTo\n" \
     "  Sums the integers from 1 to pa.\n" \
     "  Returns the result in pr."
@@ -98,22 +98,22 @@ A label's **data run** is the data directives (`.byte`, `.2byte`, `.4byte`, `.ze
 
 A `data_size` constraint requires the run to be an exact number of words. Sizes are counted in **words**, the instruction set's addressable unit (`general.word_size`); on an 8-bit machine a word is a byte.
 
-BespokeASM has no built-in data types. Names like `int` and `char` are values of an argument that the configuration declares, and the configuration says how many words each one needs. The examples in this section use the `xmin` annotation from the Minimal 64x4 configuration (shown in full under [Declaring annotations in the configuration](#declaring-annotations-in-the-configuration)). Its `type` argument sizes `char` as 1 word, `int` as 2 and `long` as 4:
+BespokeASM has no built-in data types. Names like `int` and `char` are values of an argument that the configuration declares, and the configuration says how many words each one needs. The examples on this page use an annotation namespace called `export`, declared in full under [Declaring annotations in the configuration](#declaring-annotations-in-the-configuration), for a configuration whose output format writes a script that calls the assembled code. Its `type` argument sizes `char` as 1 word, `int` as 2 and `long` as 4:
 
 ```asm
-#annotate xmin kind=var type=int
+#annotate export kind=var type=int
 pa: .2byte 0          ; OK: an int is 2 words
-#annotate xmin kind=var type=int
+#annotate export kind=var type=int
 pb: .byte 0           ; error: 'pb' is annotated as type=int, which needs 2 words, but 1 word of data follows it
 ```
 
-A configuration can also let the data set an array's count, so the source does not repeat it. In `xmin`, the `array` argument and the `str` type do this:
+A configuration can also let the data set an array's count, so the source does not repeat it. In `export`, the `array` argument and the `str` type do this:
 
 ```asm
-#annotate xmin kind=var type=int array
+#annotate export kind=var type=int array
 primes: .2byte 2, 3, 5, 7       ; exported as an int array of 4
 
-#annotate xmin kind=var type=str
+#annotate export kind=var type=str
 banner: .cstr "Hello"           ; a string: exported as a char array of 5, without the terminator
 ```
 
@@ -123,14 +123,14 @@ An annotation that sets no size, such as `kind=addr` for a routine's entry point
 
 ### A constant's value
 
-A constant owns no memory, so a `value_range` constraint checks its value instead. The configuration sets the ranges too; `xmin` gives `char` the range 0 to 255:
+A constant owns no memory, so a `value_range` constraint checks its value instead. The configuration sets the ranges too; `export` gives `char` the range 0 to 255:
 
 ```asm
-#annotate xmin kind=const type=char
+#annotate export kind=const type=char
 LIMIT = 1000          ; error: 'LIMIT' value 1000 is outside 0 to 255, the range of type=char
 ```
 
-`xmin` also accepts `kind=addr` on a constant that holds an address, such as an I/O register, with the range 0 to 65535. It is exported in hex (`int kPort := 0xfec0`), which xmin reads as a 16-bit int.
+`export` also accepts `kind=addr` on a constant that holds an address, such as an I/O register, and checks it against the range 0 to 65535.
 
 ## The `listing` namespace
 
@@ -170,15 +170,15 @@ Details:
 
 ## Verbatim blocks
 
-A verbatim block carries text that is not assembled, for an output format to copy into its file. For example, an `xmin` script file can hold the xmin functions that call the assembled routines:
+A verbatim block carries text that is not assembled, for an output format to copy into its file. For example, a script file can hold the script functions that call the assembled routines:
 
 ```asm
-#annotate xmin kind=addr name=SumTo
+#annotate export kind=addr name=SumTo
 sumto:
     ...
     RTS
 
-#verbatim xmin
+#verbatim export
 def AddTo(char value):
   pa = value
   call SumTo
@@ -187,11 +187,11 @@ def AddTo(char value):
 ```
 
 * `#verbatim <namespace>` starts a block and `#endverbatim` ends it, each on a line of its own, optionally with a comment. The namespace must be one the configuration lets accept blocks (see `verbatim` under [Namespace keys](#namespace-keys)).
-* A block can name a part the namespace declares, which an output format places separately. In the Minimal 64x4 configuration, `#verbatim xmin header` blocks go at the top of the xmin file, and blocks with no part go after the declarations:
+* A block can name a part the namespace declares, which an output format places separately. In the example configuration, the output format puts `#verbatim export header` blocks at the top of the script file, and blocks with no part go after the declarations:
 
   ```asm
-  #verbatim xmin header
-  # SumLib for Extended Min
+  #verbatim export header
+  # SumLib
   #endverbatim
   ```
 * The lines between are text: they are not preprocessed (a `#` line is text), emit no bytes, and are kept exactly as written, including indentation and `;`.
@@ -201,20 +201,20 @@ def AddTo(char value):
 
 ## Declaring annotations in the configuration
 
-A top-level `annotations` section declares each namespace. This is the `xmin` annotation from the Minimal 64x4 configuration:
+A top-level `annotations` section declares each namespace. This is the `export` annotation used in the examples on this page:
 
 ```yaml
 annotations:
-  xmin:
+  export:
     documentation:
-      description: Exports a label or constant to an [Extended Min (xmin)](https://github.com/michaelkamprath/extended-min) script.
+      description: Exports a label or constant to the script file.
     verbatim:
       documentation:
-        description: xmin source, written after the exported symbols in the xmin file.
+        description: Script source, written after the exported symbols in the script file.
       parts:
         header:
           documentation:
-            description: xmin comment lines written at the top of the xmin file.
+            description: Comment lines written at the top of the script file.
     applies_to: [label, constant]
     scopes: [global]
     arguments:
@@ -223,16 +223,16 @@ annotations:
         values:
           addr:
             documentation:
-              description: an address, as an int constant, for `call AddW`: a label's address or a constant's value
+              description: an address, for the script to call: a label's address or a constant's value
           var:
             documentation:
-              description: a variable bound to the label's data (`int pa @ 0x0113`)
+              description: a variable bound to the label's data
           const:
             documentation:
-              description: the constant's value, as an xmin constant
+              description: the constant's value, as a script constant
         required: true
         documentation:
-          description: What the export declares in the xmin script.
+          description: What the export declares in the script.
       type:
         type: enum
         values: [char, int, long, str]
@@ -310,25 +310,25 @@ The count that the data sets is recorded with the annotation's arguments, so out
 
 | Problem | Message |
 | --- | --- |
-| A namespace the configuration does not declare | `this instruction set does not define annotation 'xmn'; defined annotations: listing, xmin` |
-| An unknown argument | `annotation 'xmin': unknown argument 'knd'; did you mean 'kind'?` |
-| A bad value | `annotation 'xmin': argument 'type' must be one of char, int, long, str` |
-| A missing required argument | `annotation 'xmin': argument 'type' is required when kind is one of var, const` |
-| An argument not allowed here | `annotation 'xmin': 'count' is only allowed when kind is var and type is one of char, int, long` |
+| A namespace the configuration does not declare | `this instruction set does not define annotation 'exprt'; defined annotations: export, listing` |
+| An unknown argument | `annotation 'export': unknown argument 'knd'; did you mean 'kind'?` |
+| A bad value | `annotation 'export': argument 'type' must be one of char, int, long, str` |
+| A missing required argument | `annotation 'export': argument 'type' is required when kind is one of var, const` |
+| An argument not allowed here | `annotation 'export': 'count' is only allowed when kind is var and type is one of char, int, long` |
 | Not directly above a definition | `#annotate must be directly above a label or constant definition, but line 12 is a blank line` |
-| The same namespace twice | `symbol 'pa' already has an annotation in the 'xmin' namespace` |
-| A symbol kind or scope not allowed | `annotation 'xmin' is not allowed on local label '.loop'; it applies only to global symbols` |
+| The same namespace twice | `symbol 'pa' already has an annotation in the 'export' namespace` |
+| A symbol kind or scope not allowed | `annotation 'export' is not allowed on local label '.loop'; it applies only to global symbols` |
 | The wrong amount of data | `'pa' is annotated as type=int, which needs 2 words, but 1 word of data follows it` |
 | Data that cannot set a count | `'odd' is annotated as type=int array, which needs a whole number of 2-word elements, but 3 words of data follow it` |
 | A terminated type without its terminator | `'msg' is annotated as type=str, which needs its data to end with a 0 terminator, but it ends with 0x42` |
 | A constant out of range | `'LIMIT' value 1000 is outside 0 to 255, the range of type=char` |
-| A value the table does not allow | `annotation 'xmin': type=str is not allowed when kind is const` |
+| A value the table does not allow | `annotation 'export': type=str is not allowed when kind is const` |
 | A `symbol` argument that names nothing | `annotation 'linked': 'len' names unknown symbol 'buf_len'` |
 | A `\` with nothing after it | `#annotate ends with \ but line 14 is blank` |
-| A block's namespace does not accept blocks | `annotation 'xmn' does not accept #verbatim blocks; namespaces that do: xmin` |
-| A block's part is not one the namespace declares | `annotation 'xmin' has no #verbatim part 'headr'; its parts are: header` |
+| A block's namespace does not accept blocks | `annotation 'exprt' does not accept #verbatim blocks; namespaces that do: export` |
+| A block's part is not one the namespace declares | `annotation 'export' has no #verbatim part 'headr'; its parts are: header` |
 | A block with no end | `#verbatim block started on line 12 has no #endverbatim` |
 | `#endverbatim` with no block | `#endverbatim without a #verbatim block` |
 | **Warning:** `collapse` with no data | `'#annotate listing collapse' on 'helper' has no effect: no data follows it` |
 
-Configuration problems, such as an unknown argument type or a `when` that names a missing argument, are reported when the configuration loads, by key path (for example `annotations.xmin.data_size.words.times must name an integer argument of this annotation`).
+Configuration problems, such as an unknown argument type or a `when` that names a missing argument, are reported when the configuration loads, by key path (for example `annotations.export.data_size.words.times must name an integer argument of this annotation`).
