@@ -1055,12 +1055,21 @@ Control over which lines of assembly get compiled can be done with the C-like `#
 * `#else` - Option. Creates a subordinate condition block that evaluates true only if all previous subordinate condition blocks in the overall compilation control block are false. Must follow a `#if`, `#elif`, `#else`, `#ifdef`, or `#ifndef`.
 * `#endif` - Terminates a compilation control block. Must come at the a compilation control block.
 
-A `<symbol-expression>` is an [expression](#numeric-expressions) that uses preprocessor macros, [built-in preprocessor symbols](#language-version-symbols), numeric values, and mathematical operators, but not code labels (address labels, constants, etc). Symbol expressions used in compilation control processor directives must resolve to numeric or string values.
+A `<symbol-expression>` is an [expression](#numeric-expressions) that uses preprocessor macros, [built-in preprocessor symbols](#language-version-symbols), numeric values, and mathematical operators, but not code labels (address labels, constants, etc). Symbol expressions used in compilation control processor directives must resolve to numeric or string values. Quoted text, whether written in the condition or given by a `#define` such as `#define NAME "my text"`, is a string and is compared as text, so `#if NAME == "my text"` is true. A single character in single quotes, such as `'A'`, is a character ordinal, the number 65.
 
 Compilation-control expressions cannot use `COUNTER()`, counter-coordinate symbols, or any other static-analysis result. Static analysis runs after conditional compilation and therefore cannot decide which source is compiled.
 
+Compilation control blocks can be nested. A block inside an inactive block is inactive, whatever its own condition says. Each condition is evaluated once, where it appears, and only if it is reached: a condition inside an inactive block, or an `#elif` after a branch that was taken, is not evaluated at all. Defining a symbol inside a block therefore doesn't change which of that block's lines are compiled, so an include guard keeps its contents:
+
+```asm
+#ifndef UTILS_INCLUDED
+#define UTILS_INCLUDED
+; ... the file's contents ...
+#endif
+```
+
 > [!IMPORTANT]
-> BespokeASM does not support complex boolean operators (`&&`, `||`) or parentheses for grouping within individual `#if` or `#elif` directives. Each directive can only contain a single comparison. To achieve complex conditional logic, use nested `#if` blocks as shown in the examples above.
+> BespokeASM does not support complex boolean operators (`&&`, `||`) or parentheses for grouping within individual `#if` or `#elif` directives. Each directive can only contain a single comparison. To achieve complex conditional logic, use nested `#if` blocks, as in the nested example below.
 
 **Examples with user-defined symbols:**
 ```asm
@@ -1076,6 +1085,16 @@ Compilation-control expressions cannot use `COUNTER()`, counter-coordinate symbo
 #endif
 ```
 In this example, only the `mov a,2` line will get compiled.
+
+Nested blocks require both conditions:
+```asm
+#if SYMBOL2 > 50
+#if SYMBOL2 < 60
+    mov a,4     ; compiled only when both conditions are true
+#endif
+#endif
+```
+With the definitions above, `mov a,4` is compiled.
 
 **Examples with language version symbols:**
 ```asm
